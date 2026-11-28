@@ -174,10 +174,13 @@
         '<span class="l">Plugs in to the headset\u2019s USB-C port</span><div class="bar"><button class="button primary-light" type="button">OK</button></div></div>';
     } else if (m.kind === 'bt') {
       card = '<div class="sh-modal"><span class="t">Bluetooth Audio Reminder</span><span class="l">The external mic mutes the speakers</span>' +
-        '<span class="l">Pair Bluetooth audio to hear music</span><div class="bar"><button class="button primary-light" type="button">Play</button></div></div>';
+        '<span class="l">Pair Bluetooth audio to hear music</span><div class="bar">' + '<button class="button primary-light icon-btn" type="button">' + img('play-icon') + '<span>Play</span></button></div></div>';
+    } else if (m.kind === 'song') {
+      card = '<div class="sh-modal"><span class="t">' + m.name + ' isn’t ready</span><span class="l">Set up, or play unscored?</span>' +
+        '<div class="bar"><button class="button primary-dark icon-btn" type="button">' + img('setup-icon') + '<span>Setup</span></button>' + '<button class="button primary-light icon-btn" type="button">' + img('play-icon') + '<span>Play</span></button></div></div>';
     } else {
-      card = '<div class="sh-modal"><span class="t">' + m.name + ' isn’t ready</span><span class="l">Skip scoring?</span>' +
-        '<div class="bar"><button class="button primary-dark" type="button">Fix</button><button class="button primary-light" type="button">Skip</button></div></div>';
+      card = '<div class="sh-modal"><span class="t">' + m.name + ' isn’t ready</span><span class="l">Play without scoring?</span>' +
+        '<div class="bar"><button class="button primary-dark" type="button">Fix</button>' + '<button class="button primary-light icon-btn" type="button">' + img('play-icon') + '<span>Play</span></button></div></div>';
     }
     return html.replace(/<\/div>$/, '<div class="sh-scrim">' + card + '</div></div>');
   }
@@ -193,17 +196,19 @@
 
   // id, group, title, note, html builder
   var F = [
-    ['song', 'Song page', 'Song page, Keys', 'Setup (wrench) takes the secondary slot. Reposition and Tune are gone from this page. Play never shows the not-ready modal here.', song],
+    ['song', 'Song page', 'Song page, Keys', 'Setup (wrench) takes the secondary slot. Reposition and Tune are gone from this page.', song],
+    ['song-modal-midi', 'Song page', 'Play with MIDI not ready', 'Saved input isn’t ready. Setup opens Setup, Play runs unscored. Never shown for None.', function () { return withModal(song(), { kind: 'song', name: 'MIDI' }); }],
+    ['song-modal-mic', 'Song page', 'Play with mic not ready', 'Same modal with the name swapped.', function () { return withModal(song(), { kind: 'song', name: 'Mic' }); }],
 
     ['keys-none', 'Setup for Keys', 'Input None', 'No cards, no permission. Play is light.', function () { return screen({ part: 'keys', input: 'none' }); }],
     ['keys-menu', 'Setup for Keys', 'Input menu open', 'Opens downward over the card region. Keys offers None, Mic and MIDI.', function () { return screen({ part: 'keys', input: 'mic', state: 'ready', menu: 'input' }); }],
     ['keys-mic', 'Setup for Keys', 'Mic ready', 'USB mic ready. Card holds device, level and Gain. Nothing below it on Keys.', function () { return screen({ part: 'keys', input: 'mic', state: 'ready' }); }],
-    ['keys-midi-connect', 'Setup for Keys', 'MIDI: connect', 'Requirements line shows until a keyboard connects. Play is dark.', function () { return screen({ part: 'keys', input: 'midi', state: 'connect' }); }],
+    ['keys-midi-connect', 'Setup for Keys', 'MIDI: connect', 'Requirements line shows until a keyboard connects.', function () { return screen({ part: 'keys', input: 'midi', state: 'connect' }); }],
     ['keys-midi-press', 'Setup for Keys', 'MIDI: press a key', 'Opens here when a keyboard is already attached.', function () { return screen({ part: 'keys', input: 'midi', state: 'press' }); }],
     ['keys-midi-done', 'Setup for Keys', 'MIDI: done', 'Stays on this state until Play, so the success is visible.', function () { return screen({ part: 'keys', input: 'midi', state: 'done' }); }],
     ['keys-midi-prompt', 'Setup for Keys', 'MIDI: prompt', 'Exit VR makes the request.', function () { return screen({ part: 'keys', input: 'midi', state: 'prompt' }); }],
     ['keys-midi-blocked', 'Setup for Keys', 'MIDI: blocked', 'Exit VR ends the session, the flat page shows the steps.', function () { return screen({ part: 'keys', input: 'midi', state: 'blocked' }); }],
-    ['modal-midi', 'Setup for Keys', 'Play with MIDI not ready', 'Blocking card, only when leaving Setup early. Fix stays on Setup, Skip plays unscored.', function () { return screen({ part: 'keys', input: 'midi', state: 'press', modal: { name: 'MIDI' } }); }],
+    ['modal-midi', 'Setup for Keys', 'Play with MIDI not ready', 'Blocking card when leaving Setup early. Fix stays on Setup, Play runs unscored.', function () { return screen({ part: 'keys', input: 'midi', state: 'press', modal: { name: 'MIDI' } }); }],
 
     ['mic-req', 'Mic, Keys and guitar', 'Requirements', 'One flow for both parts. First state of the card, with no Continue button. Keys wording is unverified, the Quest mic result so far is from guitar.', function () { return screen({ part: 'keys', input: 'mic', state: 'req' }); }],
     ['mic-req-info', 'Mic, Keys and guitar', 'Requirements, info modal', 'Only with the Info icon style. Tapping an (i) opens a modal like this. Bluetooth audio has its own.', function () {

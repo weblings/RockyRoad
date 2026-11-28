@@ -114,7 +114,7 @@ body * { line-height: 1.3; }
 .sh-modal .t { color: #fff; font-size: 15px; font-weight: 700; }
 .sh-modal .l { color: #8b8b8b; font-size: 12px; }
 .sh-modal .bar { display: flex; gap: 10px; margin-top: 10px; }
-.sh-modal .button { width: 90px; height: 28px; border-radius: 5px; font-size: 13px; }
+.sh-modal .button { width: 90px; height: 28px; border-radius: 5px; font-size: 13px; gap: 4px; }
 
 /* Song page */
 .sh-song { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 6px 10px; }

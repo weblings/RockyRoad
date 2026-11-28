@@ -1,7 +1,7 @@
 # Keyboard MIDI XR flow
 
 Id: keyboard-midi-xr-flow
-Status: Setup hub direction agreed 2026-11-24 and the XR layout settled by the mock and owner review the same day (RockyRoad-kqg, `ui/Export/XR/SetupHub/index.html`). Copy is a draft and fit is a browser estimate. A desktop flow is proposed below, not agreed. Desktop test results are in [[keyboard-midi-input]].
+Status: Setup hub direction agreed 2026-11-24 and the XR layout settled by the mock and owner review the same day (RockyRoad-kqg, `ui/Export/XR/SetupHub/index.html`). Copy is a draft and fit is a browser estimate. Desktop decisions were taken 2026-11-28 (RockyRoad-mie): screens are designed first and code follows, with the tuner placement still open. Desktop test results are in [[keyboard-midi-input]].
 
 User flow and screens for choosing and connecting an input (None, Mic or MIDI) in XR, built on the Quest results in
 [[keyboard-midi-input]] and the mic flow in [[tuner-compact-layout]] (RockyRoad-0q4.5, .9, .12, .15).
@@ -24,8 +24,10 @@ Permission work is RockyRoad-lha.
 
 - The Song page secondary slot is Setup (wrench icon) for guitar and keys. Setup opens the Setup
   screen, which holds the Input dropdown. Play never opens it on its own.
-- Play on the Song page uses the saved Input and shows no modal. Input None, or Mic or MIDI not
-  ready, plays unscored in XR. Desktop may route through the tuner instead, which is open.
+- Play on the Song page uses the saved Input. If it is Mic or MIDI and not ready, Play opens the Song page
+  version of the not-ready modal (screen 6). Input None plays unscored with no modal.
+- Ready on the Song page means permission granted and a device connected, checked without a prompt. The
+  MIDI key press is only Setup's check.
 - Play on Setup uses the saved Input too. If it is Mic or MIDI and not ready, Play opens the not-ready
   modal (screen 6).
 - There is no separate requirements page. Each input's requirements are the first state of its card.
@@ -90,7 +92,7 @@ circled check for done. The requirements line replaces the old requirements page
 - The checklist stays on the done state until the user presses Play, so the success is visible.
 - A keyboard that disconnects during play pauses the song and reopens Setup at "Connect keyboard" with the
   second row reset. Pause and resume is not built in XR yet and has no bead, so until then the input just
-  stops responding. The HUD input indicator in "Setup hub" is the planned home for this.
+  stops responding. How Play mode shows this is not designed.
 
 ### 3. Permission cards (MIDI and mic)
 
@@ -182,23 +184,25 @@ One flow, in this order of states.
 ### 6. Not-ready modal
 
 ```
- +---------------------------+
- |  MIDI isn't ready         |
- |  Skip scoring?            |
- |  [Fix]          [Skip]    |
- +---------------------------+
+ from the Song page                   from Setup
+ +-------------------------------+    +---------------------------+
+ |  MIDI isn't ready             |    |  MIDI isn't ready         |
+ |  Set up, or play unscored?    |    |  Play without scoring?    |
+ |  [w Setup]      [> Play]      |    |  [Fix]          [> Play]  |
+ +-------------------------------+    +---------------------------+
 ```
 
-- Shown when Play is pressed on Setup and Input is Mic or MIDI and not ready. It never shows on the Song
-  page Play. Fix stays on Setup. Skip plays that run unscored and keeps the saved Input, so the modal
-  returns on the next Play from Setup. That repeat is intended, since the player opened Setup each time.
+- Shown when either Play is pressed and Input is Mic or MIDI and not ready. It never shows for None.
+- Song page: Setup opens Setup, which shows the card for the problem. Both buttons carry icons.
+- Setup: Fix stays on Setup. Only Play carries an icon, since the player is already there.
+- The modal's Play starts that run unscored and keeps the saved Input, so the modal returns next time.
   Choosing None in the dropdown is the opt-out.
 
 ### 7. Bluetooth reminder modal
 
 - One modal, shown once per page session on the first Play with an external mic, from Setup (the tuner
   has no Play of its own). Its title is "Bluetooth Audio Reminder" with the tuner's two lines and one Play
-  button. It replaces the old reminder page.
+  button with its icon. It replaces the old reminder page.
 
 ## Flow
 
@@ -222,12 +226,13 @@ Song page -- Setup --> Setup screen, Input = saved choice (default None)
               user re-enters, Setup reopens on the saved Input, permission read again
 
 Play from the Song page:
-  Input None, or Mic or MIDI not ready  -> play unscored in XR
+  Input None                            -> play unscored
+  Mic or MIDI not ready                 -> modal: Setup (open Setup) or Play (unscored, saved Input kept)
   ready                                 -> play scored
 
 Play from Setup:
   input ready, or Input None            -> play (scored when ready)
-  Mic or MIDI not ready                 -> modal: Fix (stay on Setup) or Skip (play unscored, saved Input kept)
+  Mic or MIDI not ready                 -> modal: Fix (stay on Setup) or Play (unscored, saved Input kept)
   first Play with an external mic       -> Bluetooth reminder modal, then play
 
 Guitar mic ready: Tune --> tuner modal over Setup --> Done --> Setup
@@ -241,7 +246,7 @@ Corner button on every Setup screen: Song, leaving to the Song page.
   (`showMicSiteBlockedToast` in `MicPermission.ts`), which appears after an exit.
 - In-session messages are cards on the panel (the tuner's `tn-mic-card` and `tn-warn`). The MIDI
   cards and checklist are the equivalent and the one place state is shown. An in-session toast system
-  is planned for transient events, see "Setup hub".
+  is an idea for transient events, see "Setup hub".
 - The mic's cards sit inside the tuner's `tn-boxes` region, so Setup needs a panel of its own: a header
   with the Song button, the Input row, the card, the bottom bar and a modal scrim for the not-ready,
   Bluetooth, steps and tuner modals. It hand-duplicates the card classes from `ui/tuner.uikitml`, as the
@@ -325,21 +330,148 @@ or headset before treating any of these as final.
 - `MIC_CARD_TEXT`, the mic-named toast and `MicPermission.ts` need the permission type as a
   parameter, or a MIDI twin.
 
-## Desktop flow (proposed 2026-11-21)
+## Desktop flow (decisions 2026-11-28)
 
-Desktop differs from XR in three ways. The prompt is inline and nothing ends, so there are no Exit VR
-cards. Desktop has no Reposition, so its Setup screen has only Play in the bar. The same Setup hub applies
-otherwise, and the desktop mic Input select, level and Gain from the tuner are reused for the Mic option. Chrome or Edge is the tested browser (see
-[[keyboard-midi-input]]). The shared permission helper is RockyRoad-7wy.
+Desktop reuses the Setup hub. The prompt is inline and nothing ends, so there are no Exit VR cards, and
+there is no Reposition, so the bar has only Play. The screens are designed first, keyboard screens ahead of
+guitar, and the backend follows. Chrome or Edge is the tested browser (see [[keyboard-midi-input]]). The
+shared permission helper is RockyRoad-7wy.
 
-### Desktop mic today, for comparison
+### Decided
+
+- Input choices: Keys offers None, Mic and MIDI. Guitar offers None and Mic. Both default to None, since
+  guitar mic scoring is about as unreliable as the keyboard mic without the right cable.
+- The choice is saved per instrument. Nothing in Settings stores it yet.
+- Setup is opt-in. Play never opens Setup or the tuner, which drops auto-tune on Play (`shouldAutoTune`),
+  and no confirmation dialog asks about it.
+- Request timing: only inside Setup, when Mic is picked in the dropdown or Setup opens with Mic saved. Play
+  never prompts, so the request `ActiveSceneScreen` makes today goes away. XR instead requests only from
+  the Exit VR button, because a prompt there ends the session.
+- Screens start from the XR mock's copy, changed only where it names VR or Quest hardware. Keep new lines
+  short. No copy is locked.
+- No warning that mic scoring is less reliable in the first pass.
+- Missing Web MIDI is the only unsupported state. A browser that has it but is less reliable, as Firefox
+  was on replug, is not blocked.
+- Play is always the light button.
+- One centered card, 360 px wide. The checklist is centered as a block. The card area has a fixed height, so
+  Play doesn't move between states, and Play sits centered below it at the Song page size.
+- Both Play buttons use the not-ready modal when the saved input is Mic or MIDI and not ready, on desktop and
+  XR. See screen 6 for the two versions.
+- On the Song page, ready means permission granted and a device connected, with no MIDI key press.
+- MIDI prompts at the same points as Mic.
+- One automatic prompt per page session, then only the Allow button.
+- Keyboard layouts are approved from the HTML mock.
+- The Quest requirements, headset-mic and Bluetooth cards are not carried over. Their card and modal shapes
+  can be reused for permission states.
+- The mic Input select, level and Gain are reused from the tuner. The shared card should show the active
+  device, follow plug and unplug, and remember the choice, none of which the tuner does today.
+
+### Open
+
+- How an ignored prompt reaches the "not allowed yet" card. A dismissal rejects the request, but an ignored
+  one may never settle. Test in Chrome, including whether a second request re-shows the prompt.
+- Blocked card copy. "Click the icon by the address" is not helpful enough; rewrite with Chrome in hand.
+- Tuner placement, in the Setup page or a large modal as in XR. Decide after the keyboard screens are
+  mocked. The owner leans in-page.
+- Play mode changes (HUD Setup button, disconnect feedback) are not designed in XR or desktop.
+
+### Keyboard screens (sketched 2026-11-28)
+
+Reviewed as ASCII, then mocked at `ui/Export/Desktop/SetupHub/index.html`, with layouts approved. Copy
+is not locked. Lines marked `*` are new or changed from the XR mock.
+
+#### Song page, Setup frame and Input None
+
+```
+ [< Library]                              [< Song]
+                  [art]  Song name                       Input [None v]
+                         Artist                    +------------------------+
+                                                   |  Scoring is disabled   |
+                    [Setup]   [> Play]             +------------------------+
+                                                            [> Play]
+```
+
+The dropdown offers None, Mic and MIDI. Every card below replaces the middle card.
+
+#### Permission cards
+
+```
+ asking *                      not allowed yet               blocked
++--------------------------+  +--------------------------+  +----------------------------------+
+|  Waiting for MIDI access |  |  MIDI permission needed  |  |  MIDI blocked for this site      |
+|  Tap Allow if the        |  |       [Allow MIDI]       |  |  Click the icon by the address * |
+|  browser asks. *         |  +--------------------------+  |  and allow MIDI. *               |
++--------------------------+                                +----------------------------------+
+
+ unsupported (no Web MIDI) *
++--------------------------+
+|  MIDI isn't available    |
+|  Try Chrome or Edge.     |
++--------------------------+
+```
+
+Mic uses the same shapes with "Mic" in place of "MIDI".
+
+#### MIDI checklist
+
+```
+ connect                           press a key                       done
++------------------------------+  +------------------------------+  +------------------------------+
+| Needs a MIDI keyboard        |  | (v) Connect keyboard         |  | (v) Connect keyboard         |
+| and USB cable. *             |  | (o) Press any key            |  | (v) Press any key            |
+| (o) Connect keyboard         |  |     Checking it sends notes. |  +------------------------------+
+|     Plug it in with          |  +------------------------------+
+|     the cable.               |
+| ( ) Press any key            |
++------------------------------+
+```
+
+#### Mic ready and device problems
+
+```
+ ready                                    blocked by the computer *
++-------------------------------------+  +--------------------------------+
+| Mic  [USB Audio Device    v]  |||   |  |  Mic is off for your browser   |
+| Gain ======o-----------------  6x   |  |  Turn it on in system settings.|
++-------------------------------------+  +--------------------------------+
+
+ no mic *                          busy *
++------------------------------+  +------------------------------+
+|  No mic found                |  |  Mic couldn't start          |
+|  Plug one in.                |  |  Close other apps using it.  |
++------------------------------+  |           [Retry]            |
+                                  +------------------------------+
+```
+
+Mic counts as ready once it opens, with the level meter showing it hears you.
+
+#### Play while not ready
+
+```
+ from the Song page                   from Setup
+ +-------------------------------+    +---------------------------+
+ |  MIDI isn't ready             |    |  MIDI isn't ready         |
+ |  Set up, or play unscored?    |    |  Play without scoring?    |
+ |  [w Setup]      [> Play]      |    |  [Fix]          [> Play]  |
+ +-------------------------------+    +---------------------------+
+```
+
+Setup opens Setup and Fix stays there. Either Play runs unscored and keeps the saved Input.
+
+### Backend not built
+
+Mockups may show states the app can't reach yet. Keys mic scoring needs `?input=polyphon` and loads its
+assets only under the dev server (RockyRoad-n6k). MIDI has no scoring adapter (RockyRoad-n6k.1). A ready
+card means the device works, which doesn't yet mean scoring.
+
+### Desktop mic today
 
 ```
 Song page: [Tune] (stringed only)      [> Play]
               |                           |  shouldAutoTune? yes -> TunerScreen, no -> ActiveSceneScreen
               v                           v
          TunerScreen mount()        ActiveSceneScreen.setupNoteDetection()
-         PitchDetector.create()     (stringed with tuningOffsets only, micRequested guard)
+         micSource.acquire()        micSource.acquire() (stringed with tuningOffsets only)
               |                           |
          "Waiting for mic access"    inline browser prompt
               |                           |
@@ -347,53 +479,68 @@ Song page: [Tune] (stringed only)      [> Play]
          |               |             |              |
    overlay hides,   "Mic access     scored play   silent, unscored play
    device list,     denied, use
-   tuning runs      Skip" (one string, no Skip button exists, the exit is Play)
+   tuning runs      Skip"
 ```
+
+The message is the same for every failure because `MicSource.open` drops the error. There is no Skip
+button, retry or recovery steps. Back and Play leave the screen (RockyRoad-63n).
+
+### Permission states (implementation detail)
+
+Desktop needs a card for each of these. MIDI rows marked tested come from [[keyboard-midi-input]]. Mic
+behavior has not been tested on desktop.
+
+| State | How to detect | Card offers |
+| --- | --- | --- |
+| Asking | Request unsettled. It may never settle if the prompt is ignored | Point to the browser prompt, keep Play usable |
+| Dismissed | Rejected and state still `prompt` | Request button |
+| Blocked for the site | State `denied` (MIDI tested) | Address bar steps per browser, 1 s poll |
+| Blocked by the OS | Likely rejected with state `granted` | OS privacy settings steps |
+| No device | Mic `NotFoundError`. MIDI resolves with no inputs (tested) | Connect a device, follow plug-in |
+| Device busy | Mic `NotReadableError` | Close the other app, retry |
+| Unsupported | No Web MIDI | Use Chrome or Edge |
+
+Design effects, from web research on 2026-11-28:
+
+- Prompt only after a user action ([web.dev](https://web.dev/articles/permissions-best-practices)). A
+  dropdown pick and the Setup button both qualify, so no request should run without one.
+- Repeated dismissals can make Chrome block requests for a while. The sources are a
+  [2017 proposal](https://groups.google.com/a/chromium.org/g/blink-dev/c/fHl9GNxPPpA) (3 dismissals, 1 week)
+  and the [one-time permission post](https://developer.chrome.com/blog/one-time-permissions); current
+  limits are unconfirmed. So auto-prompt once per page session, then wait for the Allow button.
+- A grant may be temporary. Chrome's "Allow this time" returns to `prompt` after the page closes, 16 hours
+  or time in the background, so every Setup entry must handle `prompt` again.
+- A blocked site can't re-prompt through `getUserMedia`. Chrome's
+  [`<usermedia>` element](https://developer.chrome.com/blog/usermedia-html-element) (Chrome 151) offers
+  on-page recovery for camera and mic, and other browsers render its children as a fallback. Untried here,
+  including its styling limits. It does not cover MIDI as described.
+- State reads differ by browser. Search results say Firefox can report `granted` for an ask-every-time mic
+  and Safari `prompt` for a denied one (unverified), so the request result should override the query.
+- Firefox gates MIDI behind a site permission add-on that needs a user action (third-party sources,
+  unverified). No Firefox MIDI recovery path is known.
+- OS block detection is unverified: [MDN](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+  names no error for it. Test macOS and Windows privacy toggles before writing that card.
 
 ### Desktop MIDI
 
-The MIDI branch of the desktop Setup screen. The earlier proposal of a separate MIDI button and
-`MidiSetupScreen` is replaced by the hub, so this is the state flow inside Setup when Input is MIDI.
+The MIDI branch of the desktop Setup screen.
 
 ```
-Song page, Keys part:  [Setup]   [> Play]  (Play uses the saved Input, modal if not ready)
-        |
-        v
-Setup screen, Input [MIDI v]
-  HAS_MIDI? no  -> unsupported: use Chrome or Edge
+Input [MIDI v] selected
+  Web MIDI? no  -> unsupported: use Chrome or Edge
             yes -> read permissions.query('midi')
 
-   prompt              denied                 granted
-     |                   |                       |
-  [Request MIDI]     denied card              requestMIDIAccess (no prompt)
-     |               lock-icon steps                |
-  inline prompt      poll 1 s, moves on       inputs.size == 0 ?
-  (nothing ends)     when granted               yes: Connect keyboard
-     |                                              (Firefox: reload if lost)
-  granted / denied                              no:  Press any key
+   prompt                 denied                 granted
+     |                      |                       |
+  requestMIDIAccess      blocked card            requestMIDIAccess (no prompt)
+  inline prompt          address bar steps          |
+     |                   poll 1 s, moves on      inputs.size == 0 ?
+  granted -> checklist   when granted             yes: Connect keyboard
+  denied  -> blocked                                   (Firefox: reload if lost)
+  dismissed -> Request button                     no:  Press any key
                                                         |
-                                                  first Note On
-                                                        |
-                                                  Done, [> Play]
-
-[< Song] always leaves. Play is dark until done, then light, as in XR screen 2.
+                                                  first Note On -> Done
 ```
-
-| Step | Desktop mic today | Desktop MIDI | XR mic |
-| --- | --- | --- | --- |
-| Entry | Tune, or auto on Play | Setup on the Song page | Setup on the Song page |
-| Request timing | On mount | On a button press | On the Exit VR press |
-| Prompt | Inline | Inline | Ends the session |
-| State read | None | `permissions.query` | `permissions.query` |
-| Failure copy | One string | Per state | Per state card |
-| Recovery | None | Lock icon steps | Toast with Browser settings steps |
-| Poll | None | 1 s | 1 s |
-| Escape | Play | Play | Play |
-
-- The desktop mic message says "use Skip" but no Skip button exists. The exit is labelled Play
-  (RockyRoad-63n).
-- ActiveSceneScreen requests the mic on its own for stringed parts. MIDI should not copy that, so it
-  stays an explicit button inside Setup. Whether Setup keeps desktop's auto-tune on Play is open.
 
 ## Proposed options: Reposition and the input choice (2026-11-21)
 
@@ -450,15 +597,15 @@ history. Where it disagrees with this section, this one wins.
 ### Play with an input that is not ready
 
 - On Setup only: if Input is Mic or MIDI and its status is not ready, pressing Play opens a modal confirm
-  card with two one-word buttons, Fix and Skip. Fix stays on Setup and Skip plays unscored. This is a
-  blocking card, not a toast, so a user can't reach the end of a song unaware that scoring was off.
-- Draft copy is a title "MIDI isn't ready" and a line "Skip scoring?". The same text works for Mic by
-  swapping the name. "Skip" matches the existing "Skip tuning" wording.
-- The Song page Play shows no modal and plays unscored in XR when the input is not ready. It never appears
-  when Input is None.
-- Skip plays that run unscored and keeps the saved Input. The modal returns on the next Play from Setup,
-  which is intended because the player opened Setup each time. Choosing None is the opt-out. This also
-  keeps the dropdown the only writer of the saved Input.
+  card with two buttons, Fix and Play. Fix stays on Setup and Play runs unscored. This is a blocking card,
+  not a toast, so a user can't reach the end of a song unaware that scoring was off.
+- Draft copy is a title "MIDI isn't ready" and a line "Play without scoring?". The same text works for Mic
+  by swapping the name. The forward button stays Play with its icon, and Fix is text only.
+- The Song page Play shows the same modal with the question "Set up, or play unscored?" and a Setup button
+  with the wrench icon in place of Fix. It never appears when Input is None.
+- Playing from the modal keeps the saved Input. The modal returns on the next Play from Setup, which is
+  intended because the saved Input asks for scoring. Choosing None is the opt-out. This also keeps the
+  dropdown the only writer of the saved Input.
 - Tuning not done is not "not ready". A working mic with no tuned strings keeps Mic, since tuning stays
   optional.
 
@@ -488,7 +635,10 @@ history. Where it disagrees with this section, this one wins.
   since the tuner modal has no Play. A line on the mic card was rejected because it overflowed the guitar
   screen by 2.2 cm.
 
-### Built second: HUD entry
+### Play HUD ideas (not locked or designed)
+
+XR has not settled how Play mode changes. The Setup button was the owner's suggestion and the disconnect
+indicator an agent's.
 
 - The Play HUD gets a Setup button beside Reposition, not replacing it. Reposition is most useful mid-song
   and the HUD bar has room for two buttons. Tapping Setup pauses the song and opens the Setup screen.
@@ -496,7 +646,7 @@ history. Where it disagrees with this section, this one wins.
   mid-song.
 - A persistent input status indicator on the HUD doubles as the Setup entry. It covers input lost during
   a song, which the Play modal can't.
-- In-session toasts are added for transient events such as a disconnect. Flat-page toasts after an exit
+- In-session toasts could be added for transient events such as a disconnect. Flat-page toasts after an exit
   stay, behind one toast API with two renderers.
 
 ### Plumbing to build for both
@@ -517,8 +667,6 @@ history. Where it disagrees with this section, this one wins.
 ### Open for the hub
 
 - Parts with neither input nor tuning, if any, and whether they keep Reposition on the Song page.
-- Desktop: Play from the Song page with an unready input. XR plays unscored, desktop may default to the
-  tuner. Also whether a Setup hub keeps auto-tune on Play (`shouldAutoTune`) or replaces it.
 - Whether the Quest mic needs an external mic for piano. The Mic flow is shared on that expectation and the
   Keys copy ("External mic" or "USB mic") is unverified.
 - XR piano mic scoring is unproven on Quest, so the Mic option on piano depends on that spike.
@@ -526,7 +674,6 @@ history. Where it disagrees with this section, this one wins.
   requirements line is tight.
 - A dark variant of the plain check for the tuner modal's Done button, and the final circled-check and ring
   assets.
-- The desktop equivalent, expected to reuse the hub minus Reposition and the Exit VR states.
 
 ## Mic option for piano: detector candidates (2026-11-20)
 

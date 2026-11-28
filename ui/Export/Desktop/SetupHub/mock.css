@@ -1,0 +1,113 @@
+/* Desktop Setup hub mock. Product styles are copied from desktop.html's <style>, in desktop px. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1b1b1b; color: #ddd; font-family: 'Inter', system-ui, sans-serif; }
+
+/* ─── Mock chrome (not product UI) ─── */
+.mk-strip {
+  position: sticky; top: 0; z-index: 50; background: #111; border-bottom: 1px dashed #666;
+  padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12px;
+}
+.mk-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mk-group > b { color: #9a9a9a; margin-right: 2px; }
+.mk-strip a { color: #8ab4ff; text-decoration: none; padding: 1px 5px; border-radius: 4px; }
+.mk-strip a:hover { background: #222; }
+.mk-strip a.on { background: #8ab4ff; color: #111; }
+.mk-strip label { color: #c8c8c8; display: inline-flex; gap: 5px; align-items: center; }
+.mk-strip select { background: #222; color: #eee; border: 1px solid #555; border-radius: 4px; font-size: 12px; padding: 1px 3px; }
+.mk-decisions { width: 100%; border-top: 1px dashed #444; padding-top: 6px; }
+#stage { padding: 16px; }
+.mk-note { max-width: 760px; font-size: 12px; color: #aaa; margin-bottom: 16px; }
+.mk-sect { margin-bottom: 26px; }
+.mk-sect > h2 { font-size: 13px; color: #9a9a9a; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+.mk-grid { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: flex-start; }
+.fr { scroll-margin-top: 90px; }
+.fr .cap { margin-top: 6px; font-size: 12px; color: #aaa; }
+.fr .cap b { color: #eee; }
+.fr .fit { display: block; color: #ff8a8a; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+.single .fr { margin: 0 auto; width: fit-content; }
+.win { position: relative; overflow: hidden; zoom: var(--z, 1); outline: 1px solid #444; background: #0a0a0a; color: #fff; }
+
+/* ─── Shared desktop pieces ─── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border: none; border-radius: 6px;
+  font-size: 14px; font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.btn img { width: 14px; height: 14px; display: block; }
+.btn-dark { background: #333; color: #fff; }
+.btn-dark:hover { background: #515151; }
+.btn-light { background: #dadada; color: #111; }
+.btn-light:hover { background: #bebebe; }
+.btn-light img { filter: brightness(0); }
+.btn-lg { font-size: 15px; font-weight: 500; width: 152px; height: 36px; padding: 0; }
+.back { position: absolute; top: 16px; left: 16px; }
+
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.column { margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 24px 32px; }
+.short .back { position: static; align-self: flex-start; margin: 16px 16px 0; flex-shrink: 0; }
+.short .column { padding-top: 8px; padding-bottom: 16px; }
+
+/* Song page */
+.art { width: 180px; height: 180px; border-radius: 10px; background: #242424; margin-bottom: 4px; flex-shrink: 0; }
+.song-head { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 312px; text-align: center; }
+.song-name { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.artist { font-size: 15px; color: #8c8c8c; margin-bottom: 4px; }
+.actions { width: 312px; display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+
+.tiny .column { padding: 8px 24px 16px; gap: 8px; }
+.tiny .song-head { flex-direction: row; background: #333; border-radius: 8px; padding: 10px 12px; text-align: left; }
+.tiny .art { width: 56px; height: 56px; margin: 0; }
+.tiny .song-name { font-size: 16px; }
+.tiny .artist { font-size: 13px; margin: 0; }
+
+/* Setup */
+.in-row { display: flex; align-items: center; gap: 10px; }
+.lbl { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.dd { position: relative; }
+.trig {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px;
+  min-width: 152px; background: #333; border-radius: 6px; font-size: 13px; white-space: nowrap;
+}
+.trig img { width: 10px; height: 10px; }
+.dd.open .trig { background: #515151; }
+.menu {
+  position: absolute; top: calc(100% + 4px); left: 0; min-width: 100%; z-index: 10;
+  background: #1a1a1a; border: 1px solid #333; border-radius: 6px; overflow: hidden; text-align: left;
+}
+.menu div { padding: 8px 14px; color: #c8c8c8; font-size: 13px; white-space: nowrap; }
+.menu div.sel { background: #242424; color: #fff; }
+
+.mid { width: 100%; max-width: var(--card, 360px); display: flex; flex-direction: column; justify-content: center; }
+.fixed .mid { min-height: 168px; }
+.card {
+  background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 18px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+}
+.card .t { font-size: 16px; font-weight: 700; }
+.card .l { font-size: 13px; color: #8b8b8b; line-height: 1.4; }
+.card .btn { margin-top: 8px; min-width: 120px; }
+
+.list { gap: 12px; }
+/* Centered as one block with its indentation kept; the min width stops it shifting between states. */
+.steps { display: flex; flex-direction: column; gap: 8px; width: fit-content; min-width: 200px; text-align: left; }
+.step { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+.step.todo { color: #8b8b8b; }
+.step svg { width: 18px; height: 18px; flex-shrink: 0; }
+.list .sub { margin: -4px 0 0 28px; font-size: 13px; color: #8b8b8b; }
+.list .req { font-size: 13px; color: #8b8b8b; }
+
+.mic { gap: 14px; }
+.mic-row { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.mic-row .dd { min-width: 0; }
+.mic-row .trig { width: 190px; }
+.meter { width: 8px; height: 32px; border-radius: 4px; background: #333; display: flex; align-items: flex-end; overflow: hidden; flex-shrink: 0; }
+.meter i { width: 100%; height: 55%; background: #44cc44; border-radius: 4px; }
+.slider { position: relative; width: 160px; height: 16px; }
+.slider .tr { position: absolute; top: 4px; left: 0; right: 0; height: 8px; border-radius: 4px; background: linear-gradient(to right, #8b8b8b 22%, #333 22%); }
+.slider .th { position: absolute; top: 0; left: calc(22% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.gain-val { width: 36px; text-align: right; font-size: 12px; color: #c8c8c8; }
+
+.scrim { position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.68); display: flex; align-items: center; justify-content: center; }
+.modal { width: 320px; max-width: calc(100% - 32px); }
+.modal .bar { display: flex; gap: 8px; margin-top: 10px; }
+.modal .bar .btn { margin: 0; width: 120px; }
