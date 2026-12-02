@@ -484,6 +484,11 @@
     .tuner-box1-cents { position: absolute; top: calc(50% + 24px); font-size: 14px; color: #c8c8c8; white-space: nowrap; }
     .tuner-box1-bar.hidden, .tuner-box1-cents.hidden { display: none; }
 
+    /* Short screens (phone landscape): 80px boxes with a shorter bar and the cents label closer. */
+    [data-layout="medium"][data-short] .tuner-box1 { height: 80px; }
+    [data-short] .tuner-box1-bar { top: calc(50% - 12px); height: 24px; }
+    [data-short] .tuner-box1-cents { top: calc(50% + 16px); }
+
     .tuner-box2 { background: #111; display: flex; justify-content: space-around; padding: 10px 8px 0; }
     /* Check above the name, then a string line that fades out before the box bottom. */
     .tuner-box2-col { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0.45; font-size: 16px; }

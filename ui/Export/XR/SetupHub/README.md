@@ -9,5 +9,5 @@ Static mock of the XR Setup hub panels from `docs/planning/KeyboardMidiXRFlow.md
 - The fit line under each frame is measured in the browser at 1.3 line height. It is not a uikit result, so measure the chosen layout in the dev emulator or headset.
 - Static: agrees layout and content, not focus or keyboard behaviour.
 - Differs from the tuner today: card and boxes use 2 cm side padding (tuner boxes use 3.5) so the one-row mic card fits.
-- Guitar tuning is its own screen (option A): the mic card holds a Tune button, the tuner screen has full-size boxes, Retune and Play, and its corner button reads Setup.
+- Guitar tuning is a large modal over Setup (settled 2026-11-24): the mic card holds a Tune button and the modal has full-size boxes, Retune and Done. The corner button stays Song. The `guitar-tuner` frame (own screen, option A) is kept as history, and desktop keeps its tuner as a separate screen.
 - Input row and cards are centered, and the card sits centered in the space under the Input row.
