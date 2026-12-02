@@ -1,13 +1,11 @@
-export async function micPermissionState(): Promise<PermissionState | null> {
-    try {
-        return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
-    } catch {
-        return null;
-    }
+import { permissionState, recoverySteps } from '../shared/PermissionState';
+
+export function micPermissionState(): Promise<PermissionState | null> {
+    return permissionState('microphone');
 }
 
 const TOAST_POLL_MS = 1000;
-const BLOCKED_STEPS = ['... (top right) > Settings > Privacy and Security > Website Permissions > Microphone', 'Remove this site from Not Allowed'];
+const BLOCKED_STEPS = recoverySteps('quest', 'microphone');
 
 // Page toast shown after leaving VR with the site's mic denied, since only Browser settings can fix it.
 // Follows the permission state: blocked text, then an Allow button once unblocked, then a confirmation.
