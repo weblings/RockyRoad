@@ -242,3 +242,13 @@ Tests use `node:test` through `tsx --test tests/*.test.ts`. Running `vitest` rep
 from either drive-letter case, so the failure says nothing about the code.
 
 **How to apply:** run `npm test`. Use vitest only if a package adds it, and check `package.json` scripts first.
+
+---
+
+## The dev MCP tools expect Vite on port 5199, not the project's 8081
+Tags: iwsdk, mcp, vite, port, emulator
+Applies-when: using `browser_screenshot`, `xr_*` or `ecs_*` tools to check a panel in the dev emulator
+
+With `npx vite` serving on 8081, every `mcp__iwsdk-dev-mcp__*` call failed with "Failed to connect to Vite dev server on port 5199", so the XR Setup fit line could not be measured. The headless browser and the MCP websocket did connect, only the tool-side port differed.
+
+**How to apply:** before promising an emulator measurement, run one screenshot call. If it reports 5199, fix the MCP port or use a Playwright script (see the Playwright entry above) instead of retrying.

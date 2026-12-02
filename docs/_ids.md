@@ -25,6 +25,7 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-12-02-settings-switch-icon` | [log/2026-12-02-settings-switch-icon.md](log/2026-12-02-settings-switch-icon.md) | Settings-switch icon adoption |
 | `2026-12-02-setup-model` | [log/2026-12-02-setup-model.md](log/2026-12-02-setup-model.md) | Shared Setup model, copy, headset profile and saved Input |
 | `2026-12-02-xr-mic-extraction` | [log/2026-12-02-xr-mic-extraction.md](log/2026-12-02-xr-mic-extraction.md) | XR mic extraction onto the shared policy and MicSource |
+| `2026-12-02-xr-setup-panel` | [log/2026-12-02-xr-setup-panel.md](log/2026-12-02-xr-setup-panel.md) | XR Setup panel shell with Input dropdown and None |
 | `aurora-docs-migration` | [archive/AuroraDocsMigrationPlan.md](archive/AuroraDocsMigrationPlan.md) | Migrate docs infra to Aurora's system (+ beads, AGENTS.md) |
 | `camera3d-conversion` | [archive/Camera3D.md](archive/Camera3D.md) | Camera3D.cs — Conversion Analysis |
 | `chart-player-game-conversion` | [archive/ChartPlayerGame.md](archive/ChartPlayerGame.md) | ChartPlayerGame.cs — Conversion Analysis |

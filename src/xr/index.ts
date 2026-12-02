@@ -48,6 +48,7 @@ import { loadAllSources, type SourcedEntry } from "../shared/SongSource";
 import { debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
+import { XRSetupScene, type SetupContext } from "./XRSetupScene";
 import { showMicSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
@@ -739,6 +740,36 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     setCalibrationPanelInteractive(false);
     world.globals.setCalibrationPanelInteractive = setCalibrationPanelInteractive;
 
+    // Setup uikit panel (Input choice and card), fixed 0.4m x 0.3m like the panels above.
+    const setupPanelObj = new Object3D();
+    setupPanelObj.position.set(0, 0.169, 0);
+    setupPanelObj.visible = false;
+    const setupPanelEntity = world.createTransformEntity(setupPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    setupPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup.json`,
+        maxWidth: 0.4,
+        maxHeight: 0.3,
+    });
+
+    function setSetupPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!setupPanelEntity.hasComponent(RayInteractable)) {
+                setupPanelEntity.addComponent(RayInteractable);
+            }
+        } else {
+            if (setupPanelEntity.hasComponent(RayInteractable)) {
+                setupPanelEntity.removeComponent(RayInteractable);
+            }
+        }
+        const doc = setupPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setSetupPanelInteractive(false);
+
     // Tuner uikit panel — same slot/pattern as the panels above, fixed 0.4m x 0.3m.
     const tunerPanelObj = new Object3D();
     tunerPanelObj.position.set(0, 0.169, 0);
@@ -890,6 +921,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         hideTuner();
+        hideSetup();
         playPanelObj.visible     = false;
         setPlayPanelInteractive(false);
         calibrationPanelObj.visible = false;
@@ -900,6 +932,19 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     }
     world.globals.showLibrary = showLibrary;
 
+    function hideSetup(): void {
+        setupPanelObj.visible = false;
+        setSetupPanelInteractive(false);
+    }
+
+    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack'>): void {
+        preScenePanelObj.visible = false;
+        setPreScenePanelInteractive(false);
+        setupPanelObj.visible = true;
+        setSetupPanelInteractive(true);
+        setup.show(setupPanelEntity, { ...ctx, onBack: () => showPreScene(sourced, true) });
+    }
+
     function hideTuner(): void {
         tuner.hide();
         tunerPanelObj.visible = false;
@@ -908,7 +953,9 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     // Optional tuner panel (headset mics are unreliable, so Play never opens it on its own).
     // Back returns to the Song page, Play runs onPlay even if the tuning wasn't finished.
+    // No Setup card opens it yet, so the Mic card gets its Tune button wired to this.
     function showTuner(sourced: SourcedEntry, tuningOffsets: number[], onPlay: () => void): void {
+        hideSetup();
         libraryPanelObj.visible = false;
         setLibraryPanelInteractive(false);
         preScenePanelObj.visible = false;
@@ -925,8 +972,11 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         });
     }
 
-    function showPreScene(sourced: SourcedEntry): void {
+    world.globals.showTuner = showTuner;
+
+    function showPreScene(sourced: SourcedEntry, keepSelection = false): void {
         hideTuner();
+        hideSetup();
         libraryPanelObj.visible = false;
         setLibraryPanelInteractive(false);
         calibrationPanelObj.visible = false;
@@ -942,7 +992,8 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             (sourced, partName, difficulty) => { void calibrateAndPlay(sourced, partName, difficulty); },
             repositionEntry,
             showLibrary,
-            (offsets, play) => showTuner(sourced, offsets, play),
+            ctx => showSetup(sourced, ctx),
+            keepSelection,
         );
     }
 
@@ -1127,6 +1178,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         // leaving PreScene's panel visible alongside it causes z-fighting.
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
+        hideSetup();
         (world.globals.showCalibrationFineTune as ((d: () => void) => void) | undefined)?.(
             () => showActiveScene(entry, songPlayer, sections, totalDuration, noteMin, noteMax, availableDifficulties, difficulty, partName),
         );
@@ -1141,6 +1193,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         // PreScene, first-time calibration.
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
+        hideSetup();
         (world.globals.startCalibration as ((d: () => void) => void) | undefined)?.(
             () => showActiveScene(entry, songPlayer, sections, totalDuration, noteMin, noteMax, availableDifficulties, difficulty, partName),
         );
@@ -1174,6 +1227,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         hideTuner();
+        hideSetup();
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         playPanelObj.visible     = true;
@@ -1268,6 +1322,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         playPanelObj.visible     = false;
         setPlayPanelInteractive(false);
         hideTuner();
+        hideSetup();
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         world.globals.updateActivePanel = undefined;
@@ -1330,6 +1385,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     const library       = new XRSongLibrary(sourcedEntries);
     const preScene      = new XRPreScene();
+    const setup         = new XRSetupScene();
     const tuner         = new XRTunerScene();
     const activeScene   = new XRActiveScene();
     const settingsScene = new XRSettingsScene();
