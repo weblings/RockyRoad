@@ -353,8 +353,12 @@ Gain from the tuner are reused for the Mic option. Chrome or Edge is the tested 
   includes the tuner, whose content is centered between Back and the buttons.
 - Blocked cards say "Click the site settings icon [icon] in the address bar, set Mic to Allow. This page
   updates on its own." The icon is Vidstack's `settings-switch` (MIT). It needs a `public/` copy and a
-  `THIRD_PARTY_NOTICES.md` entry when adopted. The browser's own wording for the icon is unchecked in Chrome
-  and Edge.
+  `THIRD_PARTY_NOTICES.md` entry when adopted. Both landed as `public/settings-switch.svg` (RockyRoad-cfr.1).
+  Browser wording, from help docs, not yet confirmed in the browsers: Chrome calls the icon left of the
+  address "View site information" (current builds draw a tune icon, older ones a padlock), then "Site
+  settings" ([Chrome Help](https://support.google.com/chrome/answer/114662)). Edge has no official page
+  found, third-party guides call it the site information icon (lock or tune) with a "Permissions for this
+  site" entry.
 
 ### Short-landscape tuner
 
@@ -475,7 +479,10 @@ comes before the XR panel because the Setup mic card replaces the tuner's own ca
 ### Still open
 
 - Measuring the built screens. The mock fit numbers are browser estimates.
-- The browser's own wording for the site settings icon in Chrome and Edge (RockyRoad-cfr.1).
+- Confirming the site settings icon wording in Chrome and Edge (RockyRoad-cfr.1). From help docs, not yet
+  confirmed in the browsers: Chrome "View site information" then "Site settings" (see the blocked cards
+  line above), Edge only from third-party guides ("Permissions for this site"). The owner checks the
+  tooltip text in both.
 - The Quest menu name for the External Microphone toggle (Experimental or Advanced).
 
 ## Proposed options: Reposition and the input choice (2026-11-21)

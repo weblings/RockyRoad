@@ -4,7 +4,7 @@ RockyRoad ships the icon artwork below in `public/`. Each such icon file carries
 
 ## Vidstack media-icons 0.10.0 (MIT)
 
-Source: <https://github.com/vidstack/media-icons> (npm `media-icons`). Used for: `back-arrow.svg` (arrow-left), `chevron-down.svg`, `chevron-up.svg`, `pause-icon.svg` (pause), `play-icon.svg` and `play-icon-white.svg` (play), `recal-icon.svg` (repeat-on), `replay.svg` and `tuner-restart.svg` (replay), `settings-gear-icon.svg` (settings), `tune-icon.svg` and `tune-icon-dark.svg` (odometer), and `check.svg` and `tuner-check.svg` (check, taken from the GitHub repo at commit 9c1fafb because the npm 0.10.0 package does not include it). The check path is also inlined in `src/desktop/TunerScreen.ts`.
+Source: <https://github.com/vidstack/media-icons> (npm `media-icons`). Used for: `back-arrow.svg` (arrow-left), `chevron-down.svg`, `chevron-up.svg`, `pause-icon.svg` (pause), `play-icon.svg` and `play-icon-white.svg` (play), `recal-icon.svg` (repeat-on), `replay.svg` and `tuner-restart.svg` (replay), `settings-gear-icon.svg` (settings), `settings-switch.svg` (settings-switch, taken from the GitHub repo main branch, fill recolored to `#c8c8c8`), `tune-icon.svg` and `tune-icon-dark.svg` (odometer), and `check.svg` and `tuner-check.svg` (check, taken from the GitHub repo at commit 9c1fafb because the npm 0.10.0 package does not include it). The check path is also inlined in `src/desktop/TunerScreen.ts`.
 
 Changes: path data is unchanged. Size and fill colour were set per use.
 
