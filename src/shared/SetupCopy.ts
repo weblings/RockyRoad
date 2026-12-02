@@ -42,6 +42,14 @@ function permissionCard(name: 'Mic' | 'MIDI', kind: 'prompt' | 'blocked', platfo
     };
 }
 
+/** XR only: the site allows the mic but the headset's Browser app toggle is off. */
+export const XR_MIC_APP_BLOCKED: CardCopy = {
+    ...EMPTY,
+    title: 'Mic is off for Browser',
+    lines: ['Exit VR, then tap Go to Settings.'],
+    button: 'Exit VR',
+};
+
 function checklist(state: 'midiConnect' | 'midiPress' | 'midiDone'): CardCopy {
     const connect = state === 'midiConnect';
     return {

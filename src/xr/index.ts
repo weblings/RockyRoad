@@ -932,17 +932,29 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     }
     world.globals.showLibrary = showLibrary;
 
+    function exitVR(siteBlocked: boolean): void {
+        const session = world.renderer.xr.getSession();
+        if (siteBlocked) session?.addEventListener('end', showMicSiteBlockedToast, { once: true });
+        void session?.end();
+    }
+
     function hideSetup(): void {
+        setup.hide();
         setupPanelObj.visible = false;
         setSetupPanelInteractive(false);
     }
 
-    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack'>): void {
+    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune'>): void {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         setupPanelObj.visible = true;
         setSetupPanelInteractive(true);
-        setup.show(setupPanelEntity, { ...ctx, onBack: () => showPreScene(sourced, true) });
+        setup.show(setupPanelEntity, {
+            ...ctx,
+            onBack: () => showPreScene(sourced, true),
+            onExitVR: exitVR,
+            onTune: () => showTuner(sourced, ctx.part.tuningOffsets ?? [], ctx.onPlay),
+        });
     }
 
     function hideTuner(): void {
@@ -953,7 +965,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     // Optional tuner panel (headset mics are unreliable, so Play never opens it on its own).
     // Back returns to the Song page, Play runs onPlay even if the tuning wasn't finished.
-    // No Setup card opens it yet, so the Mic card gets its Tune button wired to this.
+    // The Setup mic card's Tune button opens it.
     function showTuner(sourced: SourcedEntry, tuningOffsets: number[], onPlay: () => void): void {
         hideSetup();
         libraryPanelObj.visible = false;
@@ -965,11 +977,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         tunerPanelObj.visible = true;
         setTunerPanelInteractive(true);
         const back = () => showPreScene(sourced);
-        tuner.show(tunerPanelEntity, tuningOffsets, back, onPlay, (siteBlocked: boolean) => {
-            const session = world.renderer.xr.getSession();
-            if (siteBlocked) session?.addEventListener('end', showMicSiteBlockedToast, { once: true });
-            void session?.end();
-        });
+        tuner.show(tunerPanelEntity, tuningOffsets, back, onPlay, exitVR);
     }
 
     world.globals.showTuner = showTuner;
@@ -1392,7 +1400,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     // ── Systems ───────────────────────────────────────────────────────────────
 
-    world.globals.tunerTick = () => tuner.tick(performance.now());
+    world.globals.tunerTick = () => { tuner.tick(performance.now()); setup.tick(); };
     world.registerSystem(CalibrationSystem);
     world.registerSystem(HighwaySystem);
 
