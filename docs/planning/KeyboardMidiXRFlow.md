@@ -325,48 +325,59 @@ or headset before treating any of these as final.
 - `MIC_CARD_TEXT`, the mic-named toast and `MicPermission.ts` need the permission type as a
   parameter, or a MIDI twin.
 
-## Desktop flow (proposed 2026-11-21)
+## Desktop flow (agreed 2026-12-01)
 
-Desktop differs from XR in three ways. The prompt is inline and nothing ends, so there are no Exit VR
-cards. Desktop has no Reposition, so its Setup screen has only Play in the bar. The same Setup hub applies
-otherwise, and the desktop mic Input select, level and Gain from the tuner are reused for the Mic option. Chrome or Edge is the tested browser (see
+Mocked at `ui/Export/Desktop/SetupHub/index.html` (RockyRoad-mie, [[2026-12-01-desktop-setup-mock]]). Desktop
+matches XR's Setup behavior with three differences. The prompt is inline and nothing ends, so there are no
+Exit VR cards and a Request button replaces them. Desktop has no Reposition, so Setup has only Play in the
+action row. The tuner stays a separate screen instead of a modal. The desktop mic Input select, level and
+Gain from the tuner are reused for the Mic option. Chrome or Edge is the tested browser (see
 [[keyboard-midi-input]]). The shared permission helper is RockyRoad-7wy.
 
-### Desktop mic today, for comparison
+### Decisions
 
-```
-Song page: [Tune] (stringed only)      [> Play]
-              |                           |  shouldAutoTune? yes -> TunerScreen, no -> ActiveSceneScreen
-              v                           v
-         TunerScreen mount()        ActiveSceneScreen.setupNoteDetection()
-         PitchDetector.create()     (stringed with tuningOffsets only, micRequested guard)
-              |                           |
-         "Waiting for mic access"    inline browser prompt
-              |                           |
-      granted        any failure    granted      any failure
-         |               |             |              |
-   overlay hides,   "Mic access     scored play   silent, unscored play
-   device list,     denied, use
-   tuning runs      Skip" (one string, no Skip button exists, the exit is Play)
-```
+- Song page: Setup replaces Tune for guitar and keys, and Play sits beside it. The Song page shows song
+  data and Setup is a separate page with none, as in the XR mock. The song card is unchanged (hero art, the
+  compact row only below 480 px of height).
+- Setup page: Back reads Song, then the Input dropdown (None, Mic, MIDI for keys, None, Mic for guitar), the
+  card for the choice and a centered Play. Escape acts like `< Song`. There is no Done, and success states
+  stay until Play.
+- Play from the Song page with an unready input plays unscored and shows no modal. Auto-tune on Play
+  (`shouldAutoTune`) is dropped. Play from Setup with an unready Mic or MIDI shows the Fix or Skip modal.
+- Tuner: Tune in the guitar mic card opens it. Back reads Setup, the controls label reads Mic (was Input) and
+  Play becomes Done and returns to Setup.
+- Layout: the action row is pinned to the bottom with 16 px, the same gap Back has from the top. This
+  includes the tuner, whose content is centered between Back and the buttons.
+- Blocked cards say "Click the site settings icon [icon] in the address bar, set Mic to Allow. This page
+  updates on its own." The icon is Vidstack's `settings-switch` (MIT). It needs a `public/` copy and a
+  `THIRD_PARTY_NOTICES.md` entry when adopted. The browser's own wording for the icon is unchecked in Chrome
+  and Edge.
+
+### Short-landscape tuner
+
+- Phone landscape (568x320) scrolled 113 px in the tuner. A short tier applies when the body's inner height
+  is under 380 px. It allows the Medium layout from inner width 416 and shrinks box 1 from 110 px to 80 px.
+- With the tier on, Done's bottom edge is at 300 of 320 px and nothing scrolls. The prototype is in
+  `TunerScreen.applyLayout` and `desktop.html`.
+- Every mock frame fits without scrolling at wide (1280x800), phone portrait (360x640) and phone landscape
+  (568x320).
 
 ### Desktop MIDI
 
-The MIDI branch of the desktop Setup screen. The earlier proposal of a separate MIDI button and
-`MidiSetupScreen` is replaced by the hub, so this is the state flow inside Setup when Input is MIDI.
+The MIDI branch of Setup when Input is MIDI.
 
 ```
-Song page, Keys part:  [Setup]   [> Play]  (Play uses the saved Input, modal if not ready)
+Song page, Keys part:  [Setup]   [> Play]  (Play uses the saved Input, plays unscored if not ready)
         |
         v
-Setup screen, Input [MIDI v]
+Setup page, Input [MIDI v]
   HAS_MIDI? no  -> unsupported: use Chrome or Edge
             yes -> read permissions.query('midi')
 
    prompt              denied                 granted
      |                   |                       |
-  [Request MIDI]     denied card              requestMIDIAccess (no prompt)
-     |               lock-icon steps                |
+  [Request MIDI]     blocked card             requestMIDIAccess (no prompt)
+     |               site settings steps            |
   inline prompt      poll 1 s, moves on       inputs.size == 0 ?
   (nothing ends)     when granted               yes: Connect keyboard
      |                                              (Firefox: reload if lost)
@@ -374,26 +385,26 @@ Setup screen, Input [MIDI v]
                                                         |
                                                   first Note On
                                                         |
-                                                  Done, [> Play]
+                                                  both steps done, [> Play]
 
-[< Song] always leaves. Play is dark until done, then light, as in XR screen 2.
+[< Song] always leaves. Play from here with MIDI not ready opens the Fix or Skip modal.
 ```
 
-| Step | Desktop mic today | Desktop MIDI | XR mic |
+| Step | Desktop mic before | Desktop (agreed) | XR |
 | --- | --- | --- | --- |
 | Entry | Tune, or auto on Play | Setup on the Song page | Setup on the Song page |
 | Request timing | On mount | On a button press | On the Exit VR press |
 | Prompt | Inline | Inline | Ends the session |
 | State read | None | `permissions.query` | `permissions.query` |
 | Failure copy | One string | Per state | Per state card |
-| Recovery | None | Lock icon steps | Toast with Browser settings steps |
+| Recovery | None | Site settings icon steps | Toast with Browser settings steps |
 | Poll | None | 1 s | 1 s |
-| Escape | Play | Play | Play |
+| Escape | Play | Back to Song | Play |
 
-- The desktop mic message says "use Skip" but no Skip button exists. The exit is labelled Play
-  (RockyRoad-63n).
-- ActiveSceneScreen requests the mic on its own for stringed parts. MIDI should not copy that, so it
-  stays an explicit button inside Setup. Whether Setup keeps desktop's auto-tune on Play is open.
+- The old desktop mic message said "use Skip" but no Skip button existed (RockyRoad-63n). The hub's Fix or
+  Skip modal replaces it.
+- ActiveSceneScreen requests the mic on its own for stringed parts. MIDI should not copy that, so it stays
+  an explicit button inside Setup.
 
 ## Proposed options: Reposition and the input choice (2026-11-21)
 
@@ -517,8 +528,8 @@ history. Where it disagrees with this section, this one wins.
 ### Open for the hub
 
 - Parts with neither input nor tuning, if any, and whether they keep Reposition on the Song page.
-- Desktop: Play from the Song page with an unready input. XR plays unscored, desktop may default to the
-  tuner. Also whether a Setup hub keeps auto-tune on Play (`shouldAutoTune`) or replaces it.
+- Desktop: settled 2026-12-01. Song page Play plays unscored and `shouldAutoTune` is dropped (see Desktop
+  flow).
 - Whether the Quest mic needs an external mic for piano. The Mic flow is shared on that expectation and the
   Keys copy ("External mic" or "USB mic") is unverified.
 - XR piano mic scoring is unproven on Quest, so the Mic option on piano depends on that spike.
@@ -526,7 +537,7 @@ history. Where it disagrees with this section, this one wins.
   requirements line is tight.
 - A dark variant of the plain check for the tuner modal's Done button, and the final circled-check and ring
   assets.
-- The desktop equivalent, expected to reuse the hub minus Reposition and the Exit VR states.
+- The desktop equivalent is mocked and agreed (see Desktop flow). The built screens are not measured.
 
 ## Mic option for piano: detector candidates (2026-11-20)
 
