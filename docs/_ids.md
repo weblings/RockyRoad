@@ -61,3 +61,4 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `webxr-iwsdk-plan` | [archive/WebXR_IWSDK.md](archive/WebXR_IWSDK.md) | WebXR / IWSDK Plan |
 | `xrproto-ui-flow-plan` | [archive/XRProtoUIFlowPlan.md](archive/XRProtoUIFlowPlan.md) | XRProto UI Flow Plan |
 | `2026-12-02-xr-setup-midi` | [log/2026-12-02-xr-setup-midi.md](log/2026-12-02-xr-setup-midi.md) | XR Setup MIDI cards and checklist |
+| `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |

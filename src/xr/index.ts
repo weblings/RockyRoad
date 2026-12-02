@@ -772,7 +772,8 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     // Tuner uikit panel — same slot/pattern as the panels above, fixed 0.4m x 0.3m.
     const tunerPanelObj = new Object3D();
-    tunerPanelObj.position.set(0, 0.169, 0);
+    // In front of the Setup panel, which it overlays as a modal.
+    tunerPanelObj.position.set(0, 0.169, 0.003);
     tunerPanelObj.visible = false;
     const tunerPanelEntity = world.createTransformEntity(tunerPanelObj, {
         parent: grabBarEntity,
@@ -932,12 +933,6 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     }
     world.globals.showLibrary = showLibrary;
 
-    function exitVR(siteBlocked: boolean): void {
-        const session = world.renderer.xr.getSession();
-        if (siteBlocked) session?.addEventListener('end', showMicSiteBlockedToast, { once: true });
-        void session?.end();
-    }
-
     // Setup's blocked cards say which permission to explain on the flat page. null leaves with no toast.
     function exitVRFor(blocked: 'mic' | 'midi' | null): void {
         const session = world.renderer.xr.getSession();
@@ -960,7 +955,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             ...ctx,
             onBack: () => showPreScene(sourced, true),
             onExitVR: exitVRFor,
-            onTune: () => showTuner(sourced, ctx.part.tuningOffsets ?? [], ctx.onPlay),
+            onTune: () => showTuner(ctx.part.tuningOffsets ?? []),
         });
     }
 
@@ -970,24 +965,21 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setTunerPanelInteractive(false);
     }
 
-    // Optional tuner panel (headset mics are unreliable, so Play never opens it on its own).
-    // Back returns to the Song page, Play runs onPlay even if the tuning wasn't finished.
-    // The Setup mic card's Tune button opens it.
-    function showTuner(sourced: SourcedEntry, tuningOffsets: number[], onPlay: () => void): void {
-        hideSetup();
-        libraryPanelObj.visible = false;
-        setLibraryPanelInteractive(false);
-        preScenePanelObj.visible = false;
-        setPreScenePanelInteractive(false);
-        calibrationPanelObj.visible = false;
-        setCalibrationPanelInteractive(false);
+    // The tuner is a modal over Setup. Setup stays up with its mic open and goes inert behind it.
+    function showTuner(tuningOffsets: number[]): void {
+        setup.setCovered(true);
+        setSetupPanelInteractive(false);
         tunerPanelObj.visible = true;
         setTunerPanelInteractive(true);
-        const back = () => showPreScene(sourced);
-        tuner.show(tunerPanelEntity, tuningOffsets, back, onPlay, exitVR);
+        tuner.show(tunerPanelEntity, tuningOffsets, closeTuner);
     }
 
-    world.globals.showTuner = showTuner;
+    // Done returns to Setup.
+    function closeTuner(): void {
+        hideTuner();
+        setup.setCovered(false);
+        setSetupPanelInteractive(true);
+    }
 
     function showPreScene(sourced: SourcedEntry, keepSelection = false): void {
         hideTuner();

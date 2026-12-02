@@ -2,6 +2,7 @@ import type { Entity, UIKitDocument } from "@iwsdk/core";
 import { PanelDocument } from "@iwsdk/core";
 import type { SongIndexPart } from "../shared/SongIndex";
 import { allowedInputs, setupCardState, setupPlay, type InputChoice, type SetupCardState, type SetupInputs } from "../shared/SetupModel";
+import { tunerMinHz } from "../shared/TunerMachine";
 import { cardCopy, notReadyCopy, XR_MIC_APP_BLOCKED, type CardCopy } from "../shared/SetupCopy";
 import { loadSavedInput, loadSettings, saveSavedInput, saveSettings } from "../shared/Settings";
 import { headsetProfile } from "../shared/HeadsetProfile";
@@ -136,6 +137,14 @@ export class XRSetupScene {
         this._stopInput();
     }
 
+    // The tuner modal sits over this panel. The scrim hides the card so nothing shows through it.
+    setCovered(covered: boolean): void {
+        const doc = this._doc;
+        if (!doc) return;
+        for (const id of ['su-modal-notready', 'su-modal-steps', 'su-modal-bt']) this._setDisplay(doc, id, false);
+        this._setDisplay(doc, 'su-scrim', covered);
+    }
+
     // Runs every frame while the panel is shown. Paints the meter and keeps the card in step.
     tick(): void {
         const doc = this._doc;
@@ -227,7 +236,9 @@ export class XRSetupScene {
                 this._refresh();
             }
         }, micOpenTimeoutMs(this._micOpened));
-        micSource.setDetection({ minRms: XR_MIN_RMS });
+        // A stringed part also sets the tuner's pitch floor, since the tuner modal borrows this stream.
+        const offsets = this._ctx?.part.tuningOffsets;
+        micSource.setDetection({ minRms: XR_MIN_RMS, minHz: offsets ? tunerMinHz(offsets) : undefined });
         micSource.setGain(this._gain);
         const det = await micSource.setDevice(this._deviceId);
         if (gen !== this._gen) return;

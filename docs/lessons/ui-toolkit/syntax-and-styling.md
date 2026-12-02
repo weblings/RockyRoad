@@ -173,6 +173,11 @@ full white border at 100%. A translucent scrim (`opacity` below 1) over images l
 through it (Box 2 checks flickered over the In tune scrim), so make the scrim fully opaque and set
 the covered elements to `display: none` while it shows.
 
+A modal panel over another panel (the XR tuner over Setup) hits the same limit, so the panel behind
+is hidden by an opaque scrim, not dimmed. Swapping image checks for unicode glyphs doesn't help: the
+glyph subset is hand-picked (see `text-rendering.md`) and every icon on the panel behind would still
+z-fight. Untried: `opacity` on the panel's own content (RockyRoad-5mv).
+
 ---
 
 ## A column inside a centered card needs an explicit width or its text wraps and overlaps
