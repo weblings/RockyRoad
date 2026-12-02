@@ -1,7 +1,7 @@
 # Desktop Setup hub mock and short-landscape tuner
 
 Id: 2026-12-01-desktop-setup-mock
-Status: mock and tuner prototype done 2026-12-01 on `feat/MIDI_IO`, bead RockyRoad-mie still open for owner review and the flow doc rewrite.
+Status: done 2026-12-01 on `feat/MIDI_IO`, bead RockyRoad-mie closed. Committed on the branch, not yet merged to `dev` or `main`.
 
 Static mock of the desktop Setup hub from [[keyboard-midi-xr-flow]]. Open `ui/Export/Desktop/SetupHub/index.html` from the folder. Frames are anchors and `#all` shows every frame. The method follows the XR mock (RockyRoad-kqg). Frames are iframes sized to the chosen viewport so the real media queries apply.
 
@@ -25,12 +25,12 @@ Static mock of the desktop Setup hub from [[keyboard-midi-xr-flow]]. Open `ui/Ex
 
 ## Follow-ups
 
+- Desktop flow section of [[keyboard-midi-xr-flow]] rewritten to match.
 - RockyRoad-wbx (0.3.2): the Settings overlay clips on short screens and Continue is unreachable. Not fixed.
 - Adopting the `settings-switch` icon needs a `public/` copy and a `THIRD_PARTY_NOTICES.md` entry.
 - `desktop.css` in the mock is a snapshot of `desktop.html` and goes stale as that file changes.
 
 ## Open
 
-- Owner review of the frames, then close RockyRoad-mie.
-- Rewrite the Desktop flow section of [[keyboard-midi-xr-flow]], still the 2026-11-21 proposal.
+- Measure the built screens (RockyRoad-n6k work). The mock's fit numbers are a browser estimate.
 - Check the browser's own wording for the site settings icon in Chrome and Edge.
