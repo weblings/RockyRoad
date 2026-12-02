@@ -1,7 +1,7 @@
 # Keyboard MIDI XR flow
 
 Id: keyboard-midi-xr-flow
-Status: Setup hub direction agreed 2026-11-24 and the XR layout settled by the mock and owner review the same day (RockyRoad-kqg, `ui/Export/XR/SetupHub/index.html`). Copy is a draft and fit is a browser estimate. A desktop flow is proposed below, not agreed. Desktop test results are in [[keyboard-midi-input]].
+Status: Setup hub direction agreed 2026-11-24 and the XR layout settled by the mock and owner review the same day (RockyRoad-kqg, `ui/Export/XR/SetupHub/index.html`). Copy is a draft and fit is a browser estimate. The desktop flow was agreed 2026-12-01 (RockyRoad-mie) and the build plan, shared-code split and headset profile on 2026-12-01 (see Build plan). Desktop test results are in [[keyboard-midi-input]].
 
 User flow and screens for choosing and connecting an input (None, Mic or MIDI) in XR, built on the Quest results in
 [[keyboard-midi-input]] and the mic flow in [[tuner-compact-layout]] (RockyRoad-0q4.5, .9, .12, .15).
@@ -122,7 +122,8 @@ The mic's `warn-card` shape: a title, up to three short lines and one button. Ea
 
 ### 4. Mic (Keys and guitar)
 
-One flow, in this order of states.
+One flow, in this order of states. The diagram below is the Quest profile. Other headsets show only the
+ready card, since the external mic finding is from the Quest 3 alone (see "Headset profile" in Build plan).
 
 ```
  requirements                  headset mic                    ready (guitar shown)
@@ -193,10 +194,12 @@ One flow, in this order of states.
   page Play. Fix stays on Setup. Skip plays that run unscored and keeps the saved Input, so the modal
   returns on the next Play from Setup. That repeat is intended, since the player opened Setup each time.
   Choosing None in the dropdown is the opt-out.
+- Not ready means a permission state, no keyboard or no key press. A built-in headset mic is ready, since
+  the user can skip the external mic advice and play with it.
 
 ### 7. Bluetooth reminder modal
 
-- One modal, shown once per page session on the first Play with an external mic, from Setup (the tuner
+- Quest profile only. One modal, shown once per page session on the first Play with an external mic, from Setup (the tuner
   has no Play of its own). Its title is "Bluetooth Audio Reminder" with the tuner's two lines and one Play
   button. It replaces the old reminder page.
 
@@ -406,6 +409,75 @@ Setup page, Input [MIDI v]
 - ActiveSceneScreen requests the mic on its own for stringed parts. MIDI should not copy that, so it stays
   an explicit button inside Setup.
 
+## Build plan (agreed 2026-12-01)
+
+Epic RockyRoad-cfr. Setup sets the saved Input and reports readiness. Play reads it. Scoring from that
+Input is a later version and stays in RockyRoad-n6k, so the hub only decides whether hit visuals have a
+source. The decisions below came from reading the XR and desktop code and the 2026-10 Quest mic logs.
+
+### Decisions
+
+- Tuner: a modal in XR and a separate screen on desktop. `TunerMachine` is shared and the shells are not.
+- Saved Input is per instrument, default None. The key is `InstrumentType` (confirmed by the owner 2026-12-02),
+  the same key `lastInstrumentType` uses. Lead, Rhythm and Bass then each remember their own choice. A
+  shared Guitar key is the alternative and is a one-line change. Keys and guitar never share, so a saved
+  MIDI never meets a guitar part.
+- The meter and the mic open only after permission is granted. A `prompt` or blocked state never acquires.
+  Desktop Request is the only call that can raise a prompt. The mic is released when Input switches to None
+  or MIDI, and otherwise at the Library as today (`SongLibraryScreen`).
+- Ready means the stream is open, or the first MIDI key press arrived. A built-in mic is ready and the
+  external mic note is advice only.
+- Keys is assumed to need an external mic on Quest. RockyRoad-u5q is an optional measurement.
+- IWSDK stays on the current version, so RockyRoad-5h9 does not block this work.
+
+### Headset profile
+
+- The external mic finding is from the Quest 3 alone. Pico 4 Ultra, Galaxy XR, Vive Focus Vision and Vision
+  Pro have no documented USB mic input, found by search on 2026-12-01 and not tested.
+- Quest or Horizon OS (the existing `OculusBrowser|Quest` user agent check): the requirements card, the
+  headset warning, auto-select of an external input and the Bluetooth reminder all apply. The built-in route
+  labels (`default`, `speakerphone`, `headset earpiece`) are Quest's Android routes.
+- Any other headset: the mic card shows the headset microphone with device, meter and Gain. No USB
+  disclaimer, no requirements card, no Bluetooth reminder and no auto-select. The device dropdown still
+  lists every input the browser reports.
+- The profile is one shared object so a later headset needs one entry, not edits in the screens.
+
+### Shared and per platform
+
+| Shared (`src/shared/`, no DOM) | Per platform |
+| --- | --- |
+| Setup model: Input, permission, devices and keyboard to one card state | Rendering (uikitml panel, desktop DOM and CSS) |
+| Ready and Play policy, Fix or Skip rule | Dropdown component (`OptionDropdown`, `Dropdown.ts`) |
+| Permission helper and 1 s poll (RockyRoad-7wy) | Tuner shell (modal or screen) |
+| MidiSource | Reposition, Exit VR, requirements, headset, Bluetooth (XR only) |
+| Mic input policy: built-in versus external, auto-select, unplug fallback | Request button, unsupported card, Escape (desktop only) |
+| Copy table with per-platform variants | |
+| Headset profile and saved Input per instrument | |
+
+- `MicSource` is desktop only today. `XRTunerScene` owns its own `PitchDetector` and passes `minRms` and
+  `minHz` that `MicSource.open` does not accept, so adoption needs those two options.
+- The saved mic device is not persisted in XR (`_inputId`). Play needs it remembered with a fallback when
+  the id is gone (RockyRoad-0q4.10, closed 2026-12-02 and carried into RockyRoad-n6k).
+
+### Sequence
+
+1. RockyRoad-cfr.1 icon asset and notices entry.
+2. RockyRoad-7wy permission helper, then RockyRoad-cfr.2 model and RockyRoad-cfr.3 MidiSource.
+3. Desktop: RockyRoad-cfr.4 Setup with None and Mic and the tuner changes, then RockyRoad-cfr.5 MIDI cards.
+4. XR: RockyRoad-cfr.6 mic extraction (widens RockyRoad-3i2, needs a Quest regression run), then
+   RockyRoad-cfr.7 panel shell, RockyRoad-cfr.8 mic and Quest cards, RockyRoad-cfr.9 MIDI cards and
+   RockyRoad-cfr.10 tuner modal and cleanup.
+5. RockyRoad-63n desktop mic failure copy, off the critical path.
+
+Desktop goes first because RockyRoad-n6k depends on it and there is no headset loop. XR mic extraction
+comes before the XR panel because the Setup mic card replaces the tuner's own cards.
+
+### Still open
+
+- Measuring the built screens. The mock fit numbers are browser estimates.
+- The browser's own wording for the site settings icon in Chrome and Edge (RockyRoad-cfr.1).
+- The Quest menu name for the External Microphone toggle (Experimental or Advanced).
+
 ## Proposed options: Reposition and the input choice (2026-11-21)
 
 Superseded 2026-11-24 by the Setup hub section below, a variant of option A that keeps Reposition. Original
@@ -530,9 +602,9 @@ history. Where it disagrees with this section, this one wins.
 - Parts with neither input nor tuning, if any, and whether they keep Reposition on the Song page.
 - Desktop: settled 2026-12-01. Song page Play plays unscored and `shouldAutoTune` is dropped (see Desktop
   flow).
-- Whether the Quest mic needs an external mic for piano. The Mic flow is shared on that expectation and the
-  Keys copy ("External mic" or "USB mic") is unverified.
-- XR piano mic scoring is unproven on Quest, so the Mic option on piano depends on that spike.
+- Decided 2026-12-01: Keys is assumed to need an external mic on Quest, from the guitar results. RockyRoad-u5q
+  is now an optional measurement and no longer gates the Keys copy.
+- XR piano mic scoring is unproven on Quest. That belongs to scoring (RockyRoad-n6k.2), not the hub.
 - Measuring fit in the dev emulator or headset. The mock's numbers are a browser estimate and the
   requirements line is tight.
 - A dark variant of the plain check for the tuner modal's Done button, and the final circled-check and ring
