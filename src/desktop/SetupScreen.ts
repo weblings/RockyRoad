@@ -5,20 +5,23 @@ import type { SongIndexEntry, SongIndexPart } from "../shared/SongIndex";
 import type { ISongSource } from "../shared/SongSource";
 import { ICON_MARKER, permissionState, pollPermission } from "../shared/PermissionState";
 import { allowedInputs, setupCardState, setupPlay, songPlay, type InputChoice, type SetupInputs } from "../shared/SetupModel";
-import { cardCopy, notReadyCopy } from "../shared/SetupCopy";
+import { cardCopy, notReadyCopy, type CardCopy, type ChecklistMark } from "../shared/SetupCopy";
 import { loadSavedInput, loadSettings, saveSavedInput, saveSettings } from "../shared/Settings";
 import { micSource } from "../shared/MicSource";
+import { midiSource, type MidiStatus } from "../shared/MidiSource";
 import { Dropdown } from "./Dropdown";
 import { bindGainSlider, bindMicDevice, paintMicMeter, populateMicDevices } from "./MicControls";
 import { ActiveSceneScreen } from "./ActiveSceneScreen";
 
 const BASE = import.meta.env.BASE_URL;
 const INPUT_LABEL: Record<InputChoice, string> = { none: 'None', mic: 'Mic', midi: 'MIDI' };
-// MIDI joins this list with its cards.
-const OFFERED: readonly InputChoice[] = ['none', 'mic'];
+const OFFERED: readonly InputChoice[] = ['none', 'mic', 'midi'];
 
 const BACK_SVG = `<svg width="14" height="14" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M13.0908 14.3334C12.972 14.3334 12.9125 14.1898 12.9965 14.1058L17.7021 9.40022C17.9625 9.13987 17.9625 8.71776 17.7021 8.45741L16.2879 7.04319C16.0275 6.78284 15.6054 6.78284 15.3451 7.04319L6.8598 15.5285C6.59945 15.7888 6.59945 16.2109 6.8598 16.4713L8.27401 17.8855L8.27536 17.8868L15.3453 24.9568C15.6057 25.2172 16.0278 25.2172 16.2881 24.9568L17.7024 23.5426C17.9627 23.2822 17.9627 22.8601 17.7024 22.5998L12.9969 17.8944C12.9129 17.8104 12.9724 17.6668 13.0912 17.6668L26 17.6668C26.3682 17.6668 26.6667 17.3683 26.6667 17.0001V15.0001C26.6667 14.6319 26.3682 14.3334 26 14.3334L13.0908 14.3334Z" fill="currentColor"/></svg>`;
 const TUNE_SVG = `<svg width="16" height="16" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M25.14 25.1089C25.0171 25.2532 24.8356 25.3333 24.646 25.3333H22.8124C22.1084 25.3333 21.7734 24.1872 22.2745 23.6927C23.9161 22.0729 24.9336 19.822 24.9336 17.3333C24.9336 12.3997 20.9336 8.39973 16 8.39973C11.0664 8.39973 7.06641 12.3997 7.06641 17.3333C7.06641 19.822 8.08389 22.0729 9.72555 23.6927C10.2266 24.1872 9.89155 25.3333 9.18762 25.3333H7.35398C7.16436 25.3333 6.98294 25.2532 6.86001 25.1089C5.07703 23.015 4 20.2991 4 17.3333C4 10.7057 9.3724 5.33333 16 5.33333C22.6276 5.33333 28 10.7057 28 17.3333C28 20.2991 26.923 23.015 25.14 25.1089Z" fill="currentColor"/><path d="M21.1992 14.3399C21.4595 14.0796 21.4595 13.6575 21.1992 13.3971L20.2564 12.4543C19.996 12.194 19.5739 12.194 19.3136 12.4543L16.4492 15.3187C16.4185 15.3493 16.3749 15.3629 16.332 15.3568C16.2236 15.3414 16.1127 15.3334 16 15.3334C14.7113 15.3334 13.6667 16.378 13.6667 17.6667C13.6667 18.9554 14.7113 20 16 20C17.2887 20 18.3333 18.9554 18.3333 17.6667C18.3333 17.5464 18.3242 17.4283 18.3067 17.313C18.3001 17.2696 18.3136 17.2255 18.3446 17.1945L21.1992 14.3399Z" fill="currentColor"/></svg>`;
+const CHECK_SVG = (mark: ChecklistMark) => `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="${mark === 'todo' ? '#8b8b8b' : '#fff'}" stroke-width="1.5"/>${mark === 'done' ? '<path d="M4.8 8.3l2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`;
+
+function midiSupported(): boolean { return typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator; }
 
 function esc(s: string): string {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,6 +50,8 @@ export class SetupScreen implements IScreen {
     // null until the first read. A browser that can't report it reads as prompt.
     private permission: PermissionState | null = null;
     private stopPoll: (() => void) | null = null;
+    private stopMidi: (() => void) | null = null;
+    private midi: MidiStatus = midiSource.current;
     private cardKey = '';
     private modalOpen = false;
     private rafId = 0;
@@ -71,7 +76,7 @@ export class SetupScreen implements IScreen {
         this.part = part;
         this.selectedDifficulty = selectedDifficulty;
         const saved = loadSavedInput(part.type);
-        this.input = OFFERED.includes(saved) ? saved : 'none';
+        this.input = OFFERED.includes(saved) && allowedInputs(part.type).includes(saved) ? saved : 'none';
     }
 
     mount(container: HTMLElement): void {
@@ -115,6 +120,8 @@ export class SetupScreen implements IScreen {
         cancelAnimationFrame(this.rafId);
         this.stopPoll?.();
         this.stopPoll = null;
+        this.stopMidi?.();
+        this.stopMidi = null;
         if (this.keyHandler) document.removeEventListener('keydown', this.keyHandler);
         this.keyHandler = null;
         this.inputDropdown?.destroy();
@@ -134,6 +141,7 @@ export class SetupScreen implements IScreen {
         this.input = choice;
         saveSavedInput(this.part.type, choice);
         if (choice !== 'mic') micSource.release();
+        if (choice !== 'midi') midiSource.release();
         this.startInput();
     }
 
@@ -141,17 +149,30 @@ export class SetupScreen implements IScreen {
     private startInput(): void {
         this.stopPoll?.();
         this.stopPoll = null;
+        this.stopMidi?.();
+        this.stopMidi = null;
         this.permission = null;
         this.cardKey = '';
         if (this.input === 'mic') {
             this.stopPoll = pollPermission('microphone', state => this.onPermission(state ?? 'prompt'));
+        } else if (this.input === 'midi' && midiSupported()) {
+            this.midi = midiSource.current;
+            this.stopMidi = midiSource.subscribe(s => { this.midi = s; this.renderCard(); });
+            this.stopPoll = pollPermission('midi', state => this.onPermission(state ?? 'prompt'));
         }
         this.renderCard();
     }
 
     private onPermission(state: PermissionState): void {
-        if (!this.container || this.input !== 'mic') return;
+        if (!this.container || this.input === 'none') return;
         this.permission = state;
+        if (this.input === 'midi') {
+            // MidiSource doesn't watch permission. A revoke while open must drop access before the re-read.
+            if (state === 'denied') midiSource.release();
+            if (state !== 'prompt') void midiSource.refresh();
+            this.renderCard();
+            return;
+        }
         // Granted opens the mic with no prompt, so the controls get a live meter and device list.
         if (state === 'granted' && !micSource.current) void micSource.acquire().then(() => { if (this.input === 'mic') this.renderCard(true); });
         this.renderCard();
@@ -159,8 +180,8 @@ export class SetupScreen implements IScreen {
 
     private inputs(): SetupInputs {
         return {
-            input: this.input, permission: this.permission, midiSupported: true,
-            micStreamOpen: !!micSource.current, midiPortCount: 0, firstNoteSeen: false,
+            input: this.input, permission: this.permission, midiSupported: midiSupported(),
+            micStreamOpen: !!micSource.current, midiPortCount: this.midi.ports.length, firstNoteSeen: this.midi.state === 'first-note',
         };
     }
 
@@ -177,6 +198,7 @@ export class SetupScreen implements IScreen {
         if (state === 'micReady') { this.renderMicCard(slot); return; }
 
         const copy = cardCopy(state, 'desktop');
+        if (copy.checklist.length) { this.renderChecklist(slot, copy); return; }
         const lock = `<img class="su-lock" src="${BASE}settings-switch.svg" alt="site settings icon">`;
         // One line per sentence or clause, with the settings icon drawn where the step marks it.
         const lines = copy.lines.flatMap(l => l.split(/(?<=[,.])\s+/))
@@ -184,8 +206,19 @@ export class SetupScreen implements IScreen {
         slot.innerHTML = `<div class="su-card"><span class="su-title">${esc(copy.title)}</span>${lines}` +
             (copy.button ? `<button class="btn btn-light" id="su-request" type="button">${esc(copy.button)}</button>` : '') + '</div>';
         slot.querySelector('#su-request')?.addEventListener('click', () => {
+            if (this.input === 'midi') {
+                void midiSource.request().then(() => permissionState('midi')).then(s => this.onPermission(s ?? 'prompt'));
+                return;
+            }
             void micSource.acquire().then(() => permissionState('microphone')).then(s => this.onPermission(s ?? 'prompt'));
         });
+    }
+
+    private renderChecklist(slot: HTMLElement, copy: CardCopy): void {
+        const lines = copy.lines.map(l => `<span class="su-line">${esc(l)}</span>`).join('');
+        const steps = copy.checklist.map(c => `<div class="su-step${c.mark === 'todo' ? ' todo' : ''}">${CHECK_SVG(c.mark)}` +
+            `<span class="tx">${esc(c.label)}${c.hint ? `<span class="sb">${esc(c.hint)}</span>` : ''}</span></div>`).join('');
+        slot.innerHTML = `<div class="su-card">${lines}${steps}</div>`;
     }
 
     private renderMicCard(slot: HTMLElement): void {

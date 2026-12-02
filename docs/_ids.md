@@ -18,6 +18,7 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-11-24-setup-hub-mock` | [log/2026-11-24-setup-hub-mock.md](log/2026-11-24-setup-hub-mock.md) | Setup hub mock: layout, owner decisions and flow doc rewrite |
 | `2026-11-24-setup-wrench-icon` | [log/2026-11-24-setup-wrench-icon.md](log/2026-11-24-setup-wrench-icon.md) | Setup wrench icon: crop and OpenMoji attribution |
 | `2026-12-01-desktop-setup-mock` | [log/2026-12-01-desktop-setup-mock.md](log/2026-12-01-desktop-setup-mock.md) | Desktop Setup hub mock and short-landscape tuner |
+| `2026-12-02-desktop-midi-cards` | [log/2026-12-02-desktop-midi-cards.md](log/2026-12-02-desktop-midi-cards.md) | Desktop Setup MIDI cards |
 | `2026-12-02-desktop-setup-screen` | [log/2026-12-02-desktop-setup-screen.md](log/2026-12-02-desktop-setup-screen.md) | Desktop Setup screen with None and Mic |
 | `2026-12-02-midi-source` | [log/2026-12-02-midi-source.md](log/2026-12-02-midi-source.md) | Shared MidiSource |
 | `2026-12-02-permission-helper` | [log/2026-12-02-permission-helper.md](log/2026-12-02-permission-helper.md) | Shared permission helper |

@@ -259,3 +259,13 @@ Applies-when: using `statechange` or port events to detect a keyboard being plug
 
 **Fix:** Treat a change in the port list (input count, or `state` moving between `disconnected` and `connected`) as the signal, not any `connected` event. A real unplug fired `disconnected` for the input and the output together and the input count went 1, 0, 1 across an unplug and replug in a flat page and in XR, with notes resuming and no re-request. Verified on Quest 2026-11-20 and 2026-11-21.
 
+---
+
+## `MidiSource` does not watch permission, so a revoke with access open must `release()` first
+Tags: web-midi, permissions, midi-access, revoke
+Applies-when: building UI on `midiSource` that reacts to the site's MIDI permission changing
+
+`refresh()` returns at once while access is open, so a revoke leaves status `connected`. This comes from the cfr.3 review and
+was not reproduced in a browser.
+
+**How to apply:** poll `permissions.query({name:'midi'})`. On denied call `midiSource.release()` then `refresh()`. On granted call `refresh()`.

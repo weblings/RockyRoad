@@ -231,3 +231,14 @@ The dev server serves https (mkcert), so use `ignoreHTTPSErrors` and Playwright'
 `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, and a `navigator.permissions.query` init script fakes
 prompt or denied. `VITE_FAKE_SONGS` parts carry no `tuningOffsets`, so guitar Setup and Tune stay hidden. Rewrite the served
 `src/shared/SongSource.ts` with `page.route` instead of editing it. The `/manifest.json` 500 in the console is the missing song server.
+
+---
+
+## `npm test` runs `tsx --test`, and vitest fails every suite here
+Tags: tests, tsx, vitest, node-test
+Applies-when: running or adding tests in `tests/`
+
+Tests use `node:test` through `tsx --test tests/*.test.ts`. Running `vitest` reports every file as a failed suite with "no tests",
+from either drive-letter case, so the failure says nothing about the code.
+
+**How to apply:** run `npm test`. Use vitest only if a package adds it, and check `package.json` scripts first.
