@@ -6,6 +6,7 @@ import { cardCopy, notReadyCopy, XR_MIC_APP_BLOCKED, type CardCopy } from "../sh
 import { loadSavedInput, loadSettings, saveSavedInput, saveSettings } from "../shared/Settings";
 import { headsetProfile } from "../shared/HeadsetProfile";
 import { micSource } from "../shared/MicSource";
+import { midiSource, type MidiStatus } from "../shared/MidiSource";
 import {
     INPUT_POLL_MS, inputSignature, isBuiltInRoute, micOpenTimeoutMs, reconcileInputs, requestFailureState, requestHangState,
     type InputDevice,
@@ -13,11 +14,10 @@ import {
 import { pollPermission, permissionState } from "../shared/PermissionState";
 import { OptionDropdown, type DynamicOption, type OptionMenuLayout, type WorldPointerEvent } from "./OptionDropdown";
 
-// uikit Setup panel (ui/setup.uikitml): Input choice and its card. Mic is offered here, MIDI
-// joins once its cards land, so the card region never shows a state it can't draw.
+// uikit Setup panel (ui/setup.uikitml): Input choice and its card for None, Mic and MIDI.
 
 const INPUT_LABEL: Record<InputChoice, string> = { none: 'None', mic: 'Mic', midi: 'MIDI' };
-const XR_OFFERED: readonly InputChoice[] = ['none', 'mic'];
+const XR_OFFERED: readonly InputChoice[] = ['none', 'mic', 'midi'];
 
 // Mirrors .option-item/.option-menu-inner in ui/setup.uikitml. Menu height is set per option count.
 const ITEM_HEIGHT = 2.2;
@@ -51,8 +51,8 @@ export interface SetupContext {
     /** Starts the song. Called for Play and for Skip in the Fix or Skip modal. */
     onPlay: () => void;
     onReposition: () => void;
-    /** Ends the XR session. siteBlocked asks the flat page to show the unblock steps afterwards. */
-    onExitVR: (siteBlocked: boolean) => void;
+    /** Ends the XR session. A blocked kind asks the flat page to show that permission's unblock steps afterwards. */
+    onExitVR: (blocked: 'mic' | 'midi' | null) => void;
     /** Opens the tuner for a stringed part. */
     onTune: () => void;
 }
@@ -84,6 +84,10 @@ export class XRSetupScene {
     private _gain = 1;
     private _showRequirements = false;
     private _lastLive = new Map<string, string>();
+
+    // MIDI state. Permission shares _permission with the mic.
+    private _midi: MidiStatus = midiSource.current;
+    private _stopMidi: (() => void) | null = null;
 
     private _inputDropdown = new OptionDropdown({
         trigger: 'su-input-trigger',
@@ -151,8 +155,11 @@ export class XRSetupScene {
         this._stopPoll?.();
         this._stopPoll = null;
         this._stopInputWatch?.();
+        this._stopMidi?.();
+        this._stopMidi = null;
         this._clearMicTimer();
         micSource.release();
+        midiSource.release();
         micSource.setDetection({});
         this._permission = null;
         this._appBlocked = false;
@@ -166,11 +173,28 @@ export class XRSetupScene {
 
     private _startInput(): void {
         this._stopInput();
+        if (this._input === 'midi') { this._startMidi(); return; }
         if (this._input !== 'mic') return;
         this._showRequirements = !!this._profile.requirements && !requirementsShown;
         requirementsShown = true;
         const gen = this._gen;
         this._stopPoll = pollPermission('microphone', state => this._onPermission(gen, state ?? 'prompt'));
+    }
+
+    private _startMidi(): void {
+        const gen = this._gen;
+        this._midi = midiSource.current;
+        this._stopMidi = midiSource.subscribe(s => { if (gen === this._gen) { this._midi = s; this._refresh(); } });
+        this._stopPoll = pollPermission('midi', state => this._onMidiPermission(gen, state ?? 'prompt'));
+    }
+
+    private _onMidiPermission(gen: number, state: PermissionState): void {
+        if (gen !== this._gen) return;
+        this._permission = state;
+        // MidiSource doesn't watch permission, so a revoke must drop access before the re-read.
+        if (state === 'denied') midiSource.release();
+        if (state !== 'prompt') void midiSource.refresh();
+        this._refresh();
     }
 
     private _onPermission(gen: number, state: PermissionState): void {
@@ -303,8 +327,8 @@ export class XRSetupScene {
 
     private _inputs(): SetupInputs {
         return {
-            input: this._input, permission: this._permission, midiSupported: false,
-            micStreamOpen: !!micSource.current, midiPortCount: 0, firstNoteSeen: false,
+            input: this._input, permission: this._permission, midiSupported: 'requestMIDIAccess' in navigator,
+            micStreamOpen: !!micSource.current, midiPortCount: this._midi.ports.length, firstNoteSeen: this._midi.state === 'first-note',
         };
     }
 
@@ -385,12 +409,15 @@ export class XRSetupScene {
         if (this._showRequirements && this._hasExternalMic()) this._showRequirements = false;
         const requirements = micReady && this._showRequirements && !!this._profile.requirements;
 
+        const checklist = state === 'midiConnect' || state === 'midiPress' || state === 'midiDone';
         this._setDisplay(doc, 'su-req-card', requirements);
         this._setDisplay(doc, 'su-mic-card', micReady && !requirements);
-        const generic = !pending && !micReady;
+        this._setDisplay(doc, 'su-midi-card', checklist);
+        const generic = !pending && !micReady && !checklist;
         this._setDisplay(doc, 'su-card', generic);
 
-        if (requirements) this._renderRequirements(doc);
+        if (checklist) this._renderChecklist(doc, state);
+        else if (requirements) this._renderRequirements(doc);
         else if (micReady) this._renderMicCard(doc, ctx);
         else if (generic) this._renderGeneric(doc, ctx, appBlocked ? XR_MIC_APP_BLOCKED : cardCopy(state, 'xr'), state, appBlocked);
     }
@@ -409,7 +436,25 @@ export class XRSetupScene {
         // Prompt makes the request, which ends the session. Blocked just leaves VR.
         this._setClick(doc, 'su-card-btn', () => {
             if (state === 'micPrompt') this._requestMic();
-            else ctx.onExitVR(state === 'micBlocked' && !appBlocked);
+            else if (state === 'midiPrompt') void midiSource.request();
+            else if (state === 'midiBlocked') ctx.onExitVR('midi');
+            else ctx.onExitVR(state === 'micBlocked' && !appBlocked ? 'mic' : null);
+        });
+    }
+
+    // Rings and the check come from the shared checklist copy. A step not reached is dim.
+    private _renderChecklist(doc: UIKitDocument, state: SetupCardState): void {
+        const copy = cardCopy(state, 'xr');
+        this._setLive(doc, 'su-midi-req', { display: copy.lines[0] ? 'flex' : 'none', text: copy.lines[0] ?? '' });
+        copy.checklist.forEach((row, i) => {
+            const n = i + 1;
+            this._setLive(doc, `su-chk${n}-label`, { text: row.label, color: row.mark === 'todo' ? '#8b8b8b' : '#ffffff' });
+            this._setLive(doc, `su-chk${n}-hint`, { display: row.hint ? 'flex' : 'none', text: row.hint });
+            this._setDisplay(doc, `su-chk${n}-done`, row.mark === 'done');
+            this._setLive(doc, `su-chk${n}-ring`, {
+                display: row.mark === 'done' ? 'none' : 'flex',
+                borderColor: row.mark === 'todo' ? '#555555' : '#ffffff',
+            });
         });
     }
 

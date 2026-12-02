@@ -49,7 +49,7 @@ import { debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
 import { XRSetupScene, type SetupContext } from "./XRSetupScene";
-import { showMicSiteBlockedToast } from "./MicPermission";
+import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
 import { loadSettings, type Settings } from "../shared/Settings";
@@ -938,6 +938,13 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         void session?.end();
     }
 
+    // Setup's blocked cards say which permission to explain on the flat page. null leaves with no toast.
+    function exitVRFor(blocked: 'mic' | 'midi' | null): void {
+        const session = world.renderer.xr.getSession();
+        if (blocked) session?.addEventListener('end', blocked === 'mic' ? showMicSiteBlockedToast : showMidiSiteBlockedToast, { once: true });
+        void session?.end();
+    }
+
     function hideSetup(): void {
         setup.hide();
         setupPanelObj.visible = false;
@@ -952,7 +959,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setup.show(setupPanelEntity, {
             ...ctx,
             onBack: () => showPreScene(sourced, true),
-            onExitVR: exitVR,
+            onExitVR: exitVRFor,
             onTune: () => showTuner(sourced, ctx.part.tuningOffsets ?? [], ctx.onPlay),
         });
     }

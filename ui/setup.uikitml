@@ -405,6 +405,49 @@
     padding-top: 0.4;
   }
 
+  /* MIDI checklist card: a ring for a step in progress, a dim ring for one not reached, the check for done. */
+  .chk-list {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap-row: 0.8;
+    gap-column: 0.8;
+    padding-top: 0.4;
+  }
+  .chk-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap-row: 0.8;
+    gap-column: 0.8;
+  }
+  .chk-mark {
+    width: 1.6;
+    height: 1.6;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chk-ring {
+    width: 1.4;
+    height: 1.4;
+    border-width: 0.15;
+    border-color: #ffffff;
+    border-radius: 0.7;
+  }
+  .chk-img { width: 1.6; height: 1.6; }
+  .chk-label {
+    color: #ffffff;
+    font-size: 1.5;
+    font-weight: bold;
+  }
+  .chk-hint {
+    color: #8b8b8b;
+    font-size: 1.2;
+    padding-left: 2.4;
+  }
+
   /* Fix or Skip modal. Opaque scrim, since a translucent one lets the card z-fight through. */
   .scrim {
     position-type: absolute;
@@ -515,6 +558,22 @@
         <div class="req-sub"><div class="req-subdot"></div><span id="su-req-i2d1" class="card-line">detail</span></div>
       </div>
       <span id="su-req-foot" class="req-foot">Footer</span>
+    </div>
+
+    <div id="su-midi-card" class="card card-hidden">
+      <span id="su-midi-req" class="card-line">Needs a MIDI keyboard and USB-C cable.</span>
+      <div class="chk-list">
+        <div class="chk-row">
+          <div class="chk-mark"><div id="su-chk1-ring" class="chk-ring"></div><img id="su-chk1-done" class="chk-img card-hidden" src="tuner-check.svg" /></div>
+          <span id="su-chk1-label" class="chk-label">Connect keyboard</span>
+        </div>
+        <span id="su-chk1-hint" class="chk-hint">Plug it in with the cable.</span>
+        <div class="chk-row">
+          <div class="chk-mark"><div id="su-chk2-ring" class="chk-ring"></div><img id="su-chk2-done" class="chk-img card-hidden" src="tuner-check.svg" /></div>
+          <span id="su-chk2-label" class="chk-label">Press any key</span>
+        </div>
+        <span id="su-chk2-hint" class="chk-hint">Checking it sends notes.</span>
+      </div>
     </div>
 
     <div id="su-mic-card" class="card card-hidden">

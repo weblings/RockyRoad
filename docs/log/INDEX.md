@@ -31,3 +31,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-02 | XR mic extraction onto the shared policy and MicSource ([[2026-12-02-xr-mic-extraction]]) | RockyRoad-cfr.6 |
 | 2026-12-02 | XR Setup panel shell ([[2026-12-02-xr-setup-panel]]) | RockyRoad-cfr.7 (open) |
 | 2026-12-02 | XR Setup Mic and Quest cards ([[2026-12-02-xr-setup-mic]]) | RockyRoad-cfr.8 (open) |
+| 2026-12-02 | XR Setup MIDI cards and checklist ([[2026-12-02-xr-setup-midi]]) | RockyRoad-cfr.9 (open) |

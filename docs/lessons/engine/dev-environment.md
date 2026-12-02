@@ -262,3 +262,14 @@ Applies-when: planning to screenshot an XR panel (Setup, Song, tuner) in the dev
 On port 8081 `browser_screenshot` and `browser_reload_page` worked and showed the desktop library, but `xr_accept_session` failed with "No session has been offered". Entering VR needs the page's Enter VR click or the V key, and no MCP tool sends either, so no XR panel could be reached or measured.
 
 **How to apply:** before promising a fit measurement, check whether a click or key tool exists. If not, ask the user to enter VR and open the panel, or drive the page with a Playwright script that clicks Enter VR.
+
+---
+
+## `tsc` and `npm test` never touch `.uikitml`, so a bad panel edit passes both
+Tags: uikitml, vite, compile, verification, outDir
+Applies-when: editing `ui/*.uikitml` when the emulator is unavailable
+
+`npx tsc --noEmit` and `npm test` passed after a `setup.uikitml` edit while saying nothing about the markup. The panels compile only inside the Vite plugin, which logs "N compiled, M failed" and writes `public/ui/*.json` (gitignored).
+
+**How to apply:** run `npx vite build --outDir <scratch dir>` and read the "compiled, failed" line, then grep the new `public/ui/<name>.json` for bare `"padding"`, `"margin"` and `"gap"`. This proves the file compiles, not that it fits or renders.
+

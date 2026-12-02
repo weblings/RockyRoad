@@ -60,3 +60,4 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `tuner-v2` | [archive/TunerV2.md](archive/TunerV2.md) | Tuner screen — v0 vs v2 visual alignment |
 | `webxr-iwsdk-plan` | [archive/WebXR_IWSDK.md](archive/WebXR_IWSDK.md) | WebXR / IWSDK Plan |
 | `xrproto-ui-flow-plan` | [archive/XRProtoUIFlowPlan.md](archive/XRProtoUIFlowPlan.md) | XRProto UI Flow Plan |
+| `2026-12-02-xr-setup-midi` | [log/2026-12-02-xr-setup-midi.md](log/2026-12-02-xr-setup-midi.md) | XR Setup MIDI cards and checklist |
