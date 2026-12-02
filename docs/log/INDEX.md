@@ -21,3 +21,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-11-24 | Setup wrench icon: crop and OpenMoji attribution ([[2026-11-24-setup-wrench-icon]]) | RockyRoad-9f2 (open), RockyRoad-cou (open) |
 | 2026-11-24 | Setup hub mock: layout, owner decisions and flow doc rewrite ([[2026-11-24-setup-hub-mock]]) | RockyRoad-kqg, RockyRoad-u5q (open), RockyRoad-mie (open) |
 | 2026-11-24 | Icon origin audit: Vidstack and OpenMoji ([[2026-11-24-icon-origin-audit]]) | RockyRoad-cou (open), RockyRoad-hdv (open) |
+| 2026-12-01 | Desktop Setup hub mock and short-landscape tuner ([[2026-12-01-desktop-setup-mock]]) | RockyRoad-mie (open), RockyRoad-wbx (open) |

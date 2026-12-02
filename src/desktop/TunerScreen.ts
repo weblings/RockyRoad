@@ -36,6 +36,9 @@ const LOCK_BORDER = 2;
 const LARGE_MIN_W = 960;
 const LARGE_MIN_H = 760;
 const MEDIUM_MIN_W = 560;
+// Short bodies (phone landscape) go side-by-side from 416px inner width and compact the boxes.
+const SHORT_MAX_H = 380;
+const SHORT_MEDIUM_MIN_W = 416;
 type TunerLayout = 'large' | 'medium' | 'narrow';
 
 // ── TunerScreen ───────────────────────────────────────────────────────────────
@@ -57,6 +60,7 @@ export class TunerScreen implements IScreen {
     private dpr = 1;
     private rafId = 0;
     private layout: TunerLayout = 'large';
+    private short = false;
     private layoutObserver: ResizeObserver | null = null;
     private boxEls: {
         box1: HTMLElement; wipe: HTMLElement; label: HTMLElement; bar: HTMLElement; cents: HTMLElement;
@@ -426,11 +430,15 @@ export class TunerScreen implements IScreen {
     // Picks Large, Medium or Narrow from the body's inner size and tags .tuner-main for the CSS.
     private applyLayout(body: HTMLElement): void {
         const w = body.clientWidth - 32, h = body.clientHeight - 32;
+        const short = h < SHORT_MAX_H;
         const next: TunerLayout = w >= LARGE_MIN_W && h >= LARGE_MIN_H ? 'large'
-            : w >= MEDIUM_MIN_W ? 'medium' : 'narrow';
-        if (next === this.layout) return;
+            : w >= MEDIUM_MIN_W || (short && w >= SHORT_MEDIUM_MIN_W) ? 'medium' : 'narrow';
+        if (next === this.layout && short === this.short) return;
         this.layout = next;
-        body.querySelector('.tuner-main')?.setAttribute('data-layout', next);
+        this.short = short;
+        const main = body.querySelector('.tuner-main');
+        main?.setAttribute('data-layout', next);
+        main?.toggleAttribute('data-short', short);
     }
 
     // Drives the DOM boxes from the same display state and phase as the canvas.

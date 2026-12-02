@@ -1,0 +1,30 @@
+/* Mock chrome only. Product styling lives in desktop.css (snapshot) and setup.css (proposed). */
+* { box-sizing: border-box; }
+body { margin: 0; background: #1b1b1b; color: #ddd; font-family: system-ui, sans-serif; }
+.mk-strip {
+  position: sticky; top: 0; z-index: 50; background: #111; border-bottom: 1px dashed #666;
+  padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12px;
+}
+.mk-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mk-group > b { color: #9a9a9a; font-weight: 700; margin-right: 2px; }
+.mk-strip a { color: #8ab4ff; text-decoration: none; padding: 1px 5px; border-radius: 4px; }
+.mk-strip a:hover { background: #222; }
+.mk-strip a.on { background: #8ab4ff; color: #111; }
+.mk-strip label { color: #c8c8c8; display: inline-flex; gap: 5px; align-items: center; }
+.mk-strip select { background: #222; color: #eee; border: 1px solid #555; border-radius: 4px; font-size: 12px; padding: 1px 3px; }
+.mk-decisions { width: 100%; border-top: 1px dashed #444; padding-top: 6px; }
+#stage { padding: 16px; }
+.mk-sect { margin: 0 0 26px; }
+.mk-sect > h2 { font-size: 13px; color: #9a9a9a; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px; }
+.mk-grid { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: flex-start; }
+.fr { scroll-margin-top: 90px; }
+.fr > .cap { margin-top: 6px; font-size: 12px; color: #aaa; }
+.fr > .cap b { color: #eee; }
+.fr .fit { display: block; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #7fcf7f; }
+.fr.over .fit { color: #ff8a8a; }
+.fr.over .vp { outline: 2px dashed #ff6b6b; outline-offset: 2px; }
+.vp { position: relative; overflow: hidden; border: 1px solid #333; background: #000; }
+.vp iframe { border: 0; transform-origin: 0 0; display: block; background: #000; }
+.single .fr { margin: 0 auto; width: fit-content; }
+.mk-note { max-width: 760px; font-size: 12px; color: #aaa; margin: 0 0 16px; }
+.decided { color: #c8c8c8; font-size: 12px; }
