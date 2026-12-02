@@ -210,3 +210,24 @@ headset browser. `VITE_DEBUG` (comma list of features in `DebugLog.ts`) and `VIT
 `import.meta.env`, so a git-ignored `.env.local` (restart the dev server) reaches every client, and
 `?debug=` / `?fakeSongs=` override per page. Keep each behind `import.meta.env.DEV` and grep `dist/` after a
 build to confirm none of it ships. See `Setup.md`.
+
+---
+
+## `erasableSyntaxOnly` rejects constructor parameter properties
+Tags: typescript, tsconfig, erasableSyntaxOnly, constructor
+Applies-when: writing `constructor(private x: T)` in a new class
+
+`tsc` fails with TS1294 on `private`/`readonly` parameter properties because the project enables `erasableSyntaxOnly`.
+
+**How to apply:** declare the fields on the class and assign them in the constructor body, as the existing screens do.
+
+---
+
+## Drive the dev server with Playwright over https and patch fixtures at the route
+Tags: playwright, vite, mkcert, measurement, fake-songs
+Applies-when: measuring or screenshotting a built desktop screen in a real browser
+
+The dev server serves https (mkcert), so use `ignoreHTTPSErrors` and Playwright's `channel: 'chrome'`. Fake mic needs
+`--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, and a `navigator.permissions.query` init script fakes
+prompt or denied. `VITE_FAKE_SONGS` parts carry no `tuningOffsets`, so guitar Setup and Tune stay hidden. Rewrite the served
+`src/shared/SongSource.ts` with `page.route` instead of editing it. The `/manifest.json` 500 in the console is the missing song server.

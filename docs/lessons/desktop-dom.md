@@ -272,3 +272,25 @@ bar via `.screen:has([data-layout]:not([data-layout="large"]))`.
 
 **How to apply:** use `@media (max-height: ...)` for pages without a layout flag, and place the rule after any earlier padding overrides.
 
+
+---
+
+## A static mock without the app's webfont hides text wraps
+Tags: css, fonts, mock, text-wrap, measurement
+Applies-when: matching a built screen to a static mock that has copy lines near the card width
+
+The Setup mock renders in the fallback `system-ui` font, narrower than the Inter the real page loads. A blocked-card
+line that fit in the mock wrapped in the app and left a one-word orphan. Layout heights matched, only the wraps differed.
+
+**How to apply:** compare wraps in the built page, not the mock. Add `text-wrap: balance` to short card lines so a wrap splits evenly.
+
+---
+
+## An empty slot between flex children still adds a gap unless it is `display: contents`
+Tags: css, flexbox, gap, slot, display-contents
+Applies-when: a column with `gap` holds a slot div that is sometimes empty (a card that mounts later)
+
+An empty block child is still a flex item, so the column's `gap` is paid twice around it. `display: contents` removes the
+slot's own box, so an empty slot costs nothing and a filled one lays out as its child.
+
+**How to apply:** give the slot `display: contents` and size the card inside it (`width: 100%`), not the slot.

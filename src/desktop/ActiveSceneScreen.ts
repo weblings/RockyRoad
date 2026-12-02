@@ -63,6 +63,7 @@ export class ActiveSceneScreen implements IScreen {
     private mockKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
     // Pitch detection borrows the shared mic. Null if denied or not a stringed instrument.
+    private readonly hitVisuals: boolean;
     private noteScorer: NoteScorer | null = null;
     private monoRecorder: MonoRunRecorder | null = null;
     private monoDetected: Int8Array | null = null;
@@ -81,7 +82,10 @@ export class ActiveSceneScreen implements IScreen {
         entry: SongIndexEntry,
         part: SongIndexPart,
         selectedDifficulty: number | null = null,
+        // False plays unscored: no mic scorer and no mic prompt.
+        hitVisuals = true,
     ) {
+        this.hitVisuals = hitVisuals;
         this.app = app;
         this.texture = texture;
         this.source = source;
@@ -246,7 +250,7 @@ export class ActiveSceneScreen implements IScreen {
 
     // Stringed instruments only. Called at mount and again after a difficulty rebuild.
     private setupNoteDetection(): void {
-        if (!TUNER_ENABLED || !this.part.tuningOffsets || !this.scene) return;
+        if (!this.hitVisuals || !TUNER_ENABLED || !this.part.tuningOffsets || !this.scene) return;
         const { notes, notesDetected } = this.scene.detectionState();
         this.noteScorer = new NoteScorer(
             stringedTargets(notes, this.part.tuningOffsets),
