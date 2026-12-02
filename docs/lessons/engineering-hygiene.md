@@ -402,3 +402,23 @@ Applies-when: a bead or design says to pass a live object (detector, stream, han
 RockyRoad-0q4.5 carried "hand the live PitchDetector into the active scene" while XR Play had no PitchDetector or NoteDetector at all. The gap was not the hand-off but the missing note detection, and it stayed hidden until someone asked why Play could not receive it.
 
 **How to apply:** grep the receiving side for the type before specifying the transfer. If nothing consumes it, file the consumer as its own bead and drop the hand-off from the producer bead.
+
+---
+
+## Reset per-consumer options on a shared singleton when the consumer leaves
+Tags: singleton, options, micsource, xr
+Applies-when: adding a setter to a shared owner so one screen can tune it (thresholds, device, gain)
+
+`MicSource` is shared by desktop and XR. XR needs a lower `minRms` for the quiet Quest mic, and a setter that is never cleared would leak that floor to the next consumer.
+
+**How to apply:** the consumer that sets the option clears it in its own hide or teardown (`micSource.setDetection({})`), rather than relying on the next consumer to overwrite it.
+
+---
+
+## A shared wrapper that swallows errors must expose the last one
+Tags: logging, micsource, diagnostics
+Applies-when: moving a flow with detailed failure logs onto a shared owner that returns null on failure
+
+`PitchDetector.create` rejected with a named error that the XR tuner logged (`mic-open-failed` with name and message). `MicSource.open` catches and returns null, so the move would have dropped that detail from the headset logs.
+
+**How to apply:** keep the null contract for callers and add a `lastError` getter, then log from it where the old path logged.

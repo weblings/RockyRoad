@@ -28,3 +28,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-02 | Shared Setup model, copy, headset profile and saved Input ([[2026-12-02-setup-model]]) | RockyRoad-cfr.2, RockyRoad-cfr.4 (open), RockyRoad-cfr.7 (open) |
 | 2026-12-02 | Desktop Setup screen with None and Mic ([[2026-12-02-desktop-setup-screen]]) | RockyRoad-cfr.4, RockyRoad-cfr.5 (open) |
 | 2026-12-02 | Desktop Setup MIDI cards ([[2026-12-02-desktop-midi-cards]]) | RockyRoad-cfr.5 |
+| 2026-12-02 | XR mic extraction onto the shared policy and MicSource ([[2026-12-02-xr-mic-extraction]]) | RockyRoad-cfr.6 |

@@ -11,10 +11,21 @@ class MicSource {
     private generation = 0;
     private deviceId: string | undefined;
     private gain: number | null = null;
+    private minRms: number | undefined;
+    private minHz: number | undefined;
+    private error: unknown = null;
 
     get current(): PitchDetector | null { return this.detector; }
     get currentStream(): MediaStream | null { return this.stream; }
     get selectedDeviceId(): string | undefined { return this.deviceId; }
+    /** Why the last open failed, for logs. */
+    get lastError(): unknown { return this.error; }
+
+    // Detection floor for the next open. Undefined keeps the detector default.
+    setDetection(opts: { minRms?: number; minHz?: number }): void {
+        this.minRms = opts.minRms;
+        this.minHz = opts.minHz;
+    }
 
     // Reuses the open detector. Concurrent callers share one prompt. Null if denied or released.
     acquire(): Promise<PitchDetector | null> {
@@ -62,12 +73,13 @@ class MicSource {
             });
             const { PitchDetector } = await import("./PitchDetector");
             const gain = this.gain ?? loadSettings().inputGain ?? 1;
-            const det = await PitchDetector.create(undefined, gain, undefined, undefined, stream);
+            const det = await PitchDetector.create(undefined, gain, this.minRms, this.minHz, stream);
             if (gen !== this.generation) { det.destroy(); stream.getTracks().forEach(t => t.stop()); return null; }
             this.stream = stream;
             this.detector = det;
             return det;
-        } catch {
+        } catch (e) {
+            this.error = e;
             stream?.getTracks().forEach(t => t.stop());
             return null;
         } finally {

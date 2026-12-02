@@ -2,7 +2,14 @@ import type { Entity, UIKitDocument } from "@iwsdk/core";
 import { PanelDocument } from "@iwsdk/core";
 import { TunerMachine, midiToNoteName, centsLabel } from "../shared/TunerMachine";
 import type { PitchDetector } from "../shared/PitchDetector";
-import { shortMicLabel, isBuiltInMic } from "../shared/MicLabel";
+import { isBuiltInMic, isQuestUserAgent } from "../shared/MicLabel";
+import { headsetProfile } from "../shared/HeadsetProfile";
+import { micSource } from "../shared/MicSource";
+import type { MicState } from "../shared/MicPolicy";
+import {
+    INPUT_POLL_MS, PERM_RECHECK_MS, inputSignature, micOpenTimeoutMs, openFailureState, openHangState,
+    reconcileInputs, recheckedState, requestFailureState, requestHangState, startsAtPrompt,
+} from "../shared/MicPolicy";
 import { stringColorCss } from "../shared/StringColors";
 import { loadSettings, saveSettings } from "../shared/Settings";
 import type { OptionMenuLayout, WorldPointerEvent } from "./OptionDropdown";
@@ -27,9 +34,8 @@ const MENU_SLACK = 1.0;
 
 // Box 2 column slots present in the markup (7-string guitar).
 const MAX_STRINGS = 7;
-// A granted mic opens in about 75ms on Quest. Pending this long means the OS Browser toggle is off.
-const MIC_TIMEOUT_MS = 500;
-const PERM_RECHECK_MS = 1000;
+// A request pending this long means the OS Browser toggle is off.
+const REQUEST_HANG_MS = 500;
 // Mic card [title, ...up to 4 lines] per state. One short line each, no text wrapping.
 const MIC_CARD_TEXT = {
     waiting: ['Waiting for mic access', 'Tap Allow if the headset asks.'],
@@ -60,8 +66,6 @@ const METER_SCALE = 6;
 const METER_LIVE_RMS = 0.05;
 // Dev capture: longest raw mic recording kept per tuner visit.
 const DEBUG_CAPTURE_SECONDS = 90;
-const INPUT_POLL_MS = 1000;
-const MIC_REOPEN_TIMEOUT_MS = 3000;
 
 export class XRTunerScene {
     private _doc: UIKitDocument | null = null;
@@ -71,7 +75,8 @@ export class XRTunerScene {
     private _requestPending = false;
     private _lastPermCheck = 0;
     private _onExitVR: (siteBlocked: boolean) => void = () => {};
-    private _micState:'waiting' | 'prompt' | 'ready' | 'siteBlocked' | 'appBlocked' = 'waiting';
+    private _micState: MicState = 'waiting';
+    private _profile = headsetProfile(navigator.userAgent);
     private _active = false;
     private _showGen = 0;
     private _onDone: (complete: boolean) => void = () => {};
@@ -238,6 +243,7 @@ export class XRTunerScene {
         this._showGen++;
         this._stopInputWatch?.();
         this._stopDetector();
+        micSource.setDetection({});
     }
 
     // Runs every frame while the panel is shown. timestamp is performance.now() in ms.
@@ -309,7 +315,7 @@ export class XRTunerScene {
             if (!this._active) return;
             try {
                 const devices = await navigator.mediaDevices.enumerateDevices();
-                const sig = devices.filter(d => d.kind === 'audioinput').map(d => d.deviceId).join('|');
+                const sig = inputSignature(devices);
                 if (sig !== this._inputSig) void this._listInputs(this._showGen);
             } catch { /* keep the current list */ }
         };
@@ -330,22 +336,13 @@ export class XRTunerScene {
             console.log('inputs:', devices.filter(d => d.kind === 'audioinput').map(d => d.label || d.deviceId.slice(0, 6)).join(' | '));
             debugLog('tuner', 'audio-devices', { devices: devices.map(d => ({ kind: d.kind, label: d.label, id: d.deviceId.slice(0, 8) })) });
             this._inputsListed = true;
-            this._inputSig = devices.filter(d => d.kind === 'audioinput').map(d => d.deviceId).join('|');
-            this._inputs = devices
-                .filter(d => d.kind === 'audioinput' && d.deviceId !== 'default')
-                .map(d => ({ id: d.deviceId, label: shortMicLabel(d.label) || d.deviceId }));
-            // An unplugged active input falls back to Default, or to another external mic below.
-            const lost = this._inputId !== undefined && !this._inputs.some(i => i.id === this._inputId);
-            debugLog('tuner', 'inputs-refresh', { inputs: this._inputs.map(i => i.label), active: this._inputId?.slice(0, 8), userPicked: this._userPicked, lost });
-            if (lost) { this._userPicked = false; this._inputId = undefined; }
-            // Prefer an external mic over the headset's gated built-in one, unless the user chose.
-            const external = this._inputs.find(i => !isBuiltInMic(i.label));
-            if (external && !this._userPicked && this._inputId === undefined) {
-                this._selectInput(external.id);
-                return;
-            }
-            if (lost) { this._restartMic(); return; }
-            this._rerender();
+            this._inputSig = inputSignature(devices);
+            const r = reconcileInputs(devices, { id: this._inputId, userPicked: this._userPicked }, this._profile);
+            this._inputs = r.inputs;
+            debugLog('tuner', 'inputs-refresh', { inputs: r.inputs.map(i => i.label), active: this._inputId?.slice(0, 8), userPicked: this._userPicked, lost: r.lost });
+            this._inputId = r.activeId;
+            this._userPicked = r.userPicked;
+            if (r.action === 'refresh') this._rerender(); else this._restartMic();
         } catch {
             // Keep Default only, and stop holding the waiting overlay for a list that won't come.
             this._inputsListed = true;
@@ -359,7 +356,7 @@ export class XRTunerScene {
         void micPermissionState().then(async state => {
             if (gen !== this._showGen) return;
             debugLog('tuner', 'mic-start-permission', { state, introShown });
-            if (state === 'prompt') {
+            if (startsAtPrompt(state)) {
                 this._micState = 'prompt';
                 return;
             }
@@ -380,14 +377,12 @@ export class XRTunerScene {
         const gen = this._showGen;
         void micPermissionState().then(state => {
             if (gen !== this._showGen) return;
-            if (state === 'granted' && (this._micState === 'siteBlocked' || this._micState === 'prompt')) {
-                this._micState = 'waiting';
+            const next = recheckedState(this._micState, state);
+            if (!next) return;
+            this._micState = next;
+            if (next === 'waiting') {
                 if (this._stage !== 'intro') this._stage = 'tuner';
                 this._startDetector(++this._showGen);
-            } else if (state === 'prompt' && this._micState === 'siteBlocked') {
-                this._micState = 'prompt';
-            } else if (state === 'denied' && this._micState === 'prompt') {
-                this._micState = 'siteBlocked';
             }
         });
     }
@@ -402,9 +397,8 @@ export class XRTunerScene {
             const state = await micPermissionState();
             debugLog('tuner', 'mic-request-hung', { state });
             // A pending prompt is the user still answering, not a block.
-            if (state === 'granted') this._micState = 'appBlocked';
-            else if (state === 'denied') this._micState = 'siteBlocked';
-        }, MIC_TIMEOUT_MS);
+            this._micState = requestHangState(state) ?? this._micState;
+        }, REQUEST_HANG_MS);
         navigator.mediaDevices.getUserMedia({ audio: true })
             .finally(() => { clearTimeout(hang); this._requestPending = false; })
             .then(stream => {
@@ -416,7 +410,7 @@ export class XRTunerScene {
             .catch(async (e: unknown) => {
                 const state = await micPermissionState();
                 debugLog('tuner', 'mic-request-failed', { name: (e as { name?: string })?.name, message: (e as { message?: string })?.message, state });
-                this._micState = state === 'denied' ? 'siteBlocked' : state === 'prompt' ? 'prompt' : 'appBlocked';
+                this._micState = requestFailureState(state);
             });
     }
 
@@ -429,32 +423,32 @@ export class XRTunerScene {
             const state = await micPermissionState();
             debugLog('tuner', 'mic-open-hung', { state });
             if (gen !== this._showGen || this._micState !== 'waiting') return;
-            this._micState = state === 'granted' ? 'appBlocked' : 'prompt';
-        }, this._micOpened ? MIC_REOPEN_TIMEOUT_MS : MIC_TIMEOUT_MS);
-        import('../shared/PitchDetector')
-            .then(({ PitchDetector }) => PitchDetector.create(this._inputId, this._gain, XR_MIN_RMS, this._minHz()))
-            .then(det => {
-                if (gen !== this._showGen) { det.destroy(); return; }
-                this._detector = det;
-                this._micState = 'ready';
-                this._micOpened = true;
-                if (debugOn('tuner')) {
-                    debugLog('tuner', 'tuner-mic-ready', { ms: Math.round(performance.now() - t0), label: this._inputs.find(i => i.id === this._inputId)?.label ?? 'Default', n: this._captureCount, rate: det.sampleRate, gain: this._gain, minRms: XR_MIN_RMS, settings: det.trackSettings });
-                    det.startCapture(DEBUG_CAPTURE_SECONDS);
-                }
-                this._clearMicTimer();
-                if (this._inputs.length === 0) void this._listInputs(gen);
-                this._watchInputs();
-            })
-            .catch(async (e: unknown) => {
-                if (gen !== this._showGen) return;
-                this._clearMicTimer();
+            this._micState = openHangState(state);
+        }, micOpenTimeoutMs(this._micOpened));
+        micSource.setDetection({ minRms: XR_MIN_RMS, minHz: this._minHz() });
+        micSource.setGain(this._gain);
+        void micSource.setDevice(this._inputId).then(async det => {
+            if (gen !== this._showGen) return;
+            this._clearMicTimer();
+            if (!det) {
                 // A stored site denial reads 'denied'. Anything else points at the OS-level Browser toggle.
                 const state = await micPermissionState();
-                debugLog('tuner', 'mic-open-failed', { name: (e as { name?: string })?.name, message: (e as { message?: string })?.message, state });
+                const e = micSource.lastError as { name?: string; message?: string } | null;
+                debugLog('tuner', 'mic-open-failed', { name: e?.name, message: e?.message, state });
                 if (gen !== this._showGen) return;
-                this._micState = state === 'denied' ? 'siteBlocked' : 'appBlocked';
-            });
+                this._micState = openFailureState(state);
+                return;
+            }
+            this._detector = det;
+            this._micState = 'ready';
+            this._micOpened = true;
+            if (debugOn('tuner')) {
+                debugLog('tuner', 'tuner-mic-ready', { ms: Math.round(performance.now() - t0), label: this._inputs.find(i => i.id === this._inputId)?.label ?? 'Default', n: this._captureCount, rate: det.sampleRate, gain: this._gain, minRms: XR_MIN_RMS, settings: det.trackSettings });
+                det.startCapture(DEBUG_CAPTURE_SECONDS);
+            }
+            if (this._inputs.length === 0) void this._listInputs(gen);
+            this._watchInputs();
+        });
     }
 
     // Sends the dev recording (if any) to the PC before the detector is released.
@@ -479,7 +473,7 @@ export class XRTunerScene {
     private _stopDetector(): void {
         this._clearMicTimer();
         this._uploadCapture();
-        this._detector?.destroy();
+        micSource.release();
         this._detector = null;
     }
 
@@ -528,7 +522,7 @@ export class XRTunerScene {
 
     // The Settings path is verified on Quest only, so other headsets get the general wording.
     private _applyWarnText(doc: UIKitDocument): void {
-        const quest = /OculusBrowser|Quest/i.test(navigator.userAgent);
+        const quest = isQuestUserAgent(navigator.userAgent);
         doc.getElementById('tn-warn-quest')?.setProperties({ display: quest ? 'flex' : 'none' });
         doc.getElementById('tn-warn-l1b')?.setProperties({ display: quest ? 'none' : 'flex' });
         if (quest) return;
@@ -598,7 +592,7 @@ export class XRTunerScene {
             if (gain === this._gain) return;
             this._gain = gain;
             this._machine?.setInputGain(gain);
-            this._detector?.setGain(gain);
+            micSource.setGain(gain);
             this._applyGain(doc);
         };
 
