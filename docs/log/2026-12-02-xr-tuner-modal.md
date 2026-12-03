@@ -12,4 +12,13 @@ Part of epic RockyRoad-cfr ([[keyboard-midi-xr-flow]]). Builds on [[2026-12-02-x
 - Done uses new `public/tuner-check-dark.svg`. The Fix or Skip modal was already built in RockyRoad-cfr.8.
 - The scrim is opaque, so Setup is hidden rather than dimmed behind the modal. A translucent one z-fights.
 - The dev raw-audio capture (`tuner0` uploads) lived in the tuner's mic stage and was dropped with it. Re-add it on Setup's mic if needed.
-- Dimming Setup instead of hiding it is follow-up RockyRoad-5mv. uikit has no background alpha, and unicode check glyphs are unlikely to exist in the Inter subset, so the only untried route is `opacity` on Setup's own content, to be checked on a headset.
+- Dimming Setup instead of hiding it is follow-up RockyRoad-5mv. Same-panel attempts failed, see the section below.
+
+## Dimming Setup behind the modal (RockyRoad-5mv, tried and reverted)
+
+- Tried a translucent scrim (`rgba(10, 10, 10, 0.6)`) on Setup's own `.scrim`. The compiler passes rgba through and uikit 1.0.74 draws the alpha. On a headset the icons still z-fought the scrim.
+- Cause: panels, Images and SVGs default to `depthWrite: false`, so nothing is depth-rejected. Coplanar transparent objects at equal distance sort unstably.
+- Tried `render-order: 10` on the scrim and `render-order: 11` on everything inside it. It compiles, but whether the modal drew above the scrim depended on the viewing angle. Cause not confirmed.
+- `depth-test: false` compiles to the string `"false"`, which is truthy, so it would have to be set from TypeScript. It was not tried on a headset.
+- Reverted to the opaque scrim, so Setup is still hidden, not dimmed.
+- Next idea: a separate dim `PanelUI` entity between Setup (z 0) and the tuner (z 0.003), so the layers differ in world depth. Needs its own uikitml, entity, interactivity and show/hide handling. Not built.

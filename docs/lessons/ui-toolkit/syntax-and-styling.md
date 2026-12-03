@@ -176,7 +176,8 @@ the covered elements to `display: none` while it shows.
 A modal panel over another panel (the XR tuner over Setup) hits the same limit, so the panel behind
 is hidden by an opaque scrim, not dimmed. Swapping image checks for unicode glyphs doesn't help: the
 glyph subset is hand-picked (see `text-rendering.md`) and every icon on the panel behind would still
-z-fight. Untried: `opacity` on the panel's own content (RockyRoad-5mv).
+z-fight. A translucent rgba scrim plus `render-order` on the scrim and its children (same panel) still
+flickered by viewing angle on a headset. Untried: a separate panel at a small z offset (RockyRoad-5mv).
 
 ---
 
