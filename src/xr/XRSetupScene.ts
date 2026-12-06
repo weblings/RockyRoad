@@ -43,7 +43,7 @@ const REQUEST_HANG_MS = 500;
 let reminderShown = false;
 let requirementsShown = false;
 
-type Modal = 'notReady' | 'steps' | 'bluetooth';
+type Modal = 'notReady' | 'bluetooth';
 
 export interface SetupContext {
     part: SongIndexPart;
@@ -56,6 +56,8 @@ export interface SetupContext {
     onExitVR: (blocked: 'mic' | 'midi' | null) => void;
     /** Opens the tuner for a stringed part. */
     onTune: () => void;
+    /** Opens the external mic info modal, a separate panel over Setup. */
+    onInfo: () => void;
 }
 
 export class XRSetupScene {
@@ -137,12 +139,12 @@ export class XRSetupScene {
         this._stopInput();
     }
 
-    // The tuner modal sits over this panel. The scrim hides the card so nothing shows through it.
-    setCovered(covered: boolean): void {
+    // The tuner modal sits over this panel with its own dim panel. Only closes any Fix or Skip modal here.
+    closeModals(): void {
         const doc = this._doc;
         if (!doc) return;
-        for (const id of ['su-modal-notready', 'su-modal-steps', 'su-modal-bt']) this._setDisplay(doc, id, false);
-        this._setDisplay(doc, 'su-scrim', covered);
+        for (const id of ['su-modal-notready', 'su-modal-bt']) this._setDisplay(doc, id, false);
+        this._setDisplay(doc, 'su-scrim', false);
     }
 
     // Runs every frame while the panel is shown. Paints the meter and keeps the card in step.
@@ -428,7 +430,7 @@ export class XRSetupScene {
         this._setDisplay(doc, 'su-card', generic);
 
         if (checklist) this._renderChecklist(doc, state);
-        else if (requirements) this._renderRequirements(doc);
+        else if (requirements) this._renderRequirements(doc, ctx);
         else if (micReady) this._renderMicCard(doc, ctx);
         else if (generic) this._renderGeneric(doc, ctx, appBlocked ? XR_MIC_APP_BLOCKED : cardCopy(state, 'xr'), state, appBlocked);
     }
@@ -469,16 +471,13 @@ export class XRSetupScene {
         });
     }
 
-    private _renderRequirements(doc: UIKitDocument): void {
+    private _renderRequirements(doc: UIKitDocument, ctx: SetupContext): void {
         const req = this._profile.requirements;
         if (!req) return;
         doc.getElementById('su-req-title')?.setProperties({ text: req.title });
-        const ids = [['su-req-i1', ['su-req-i1d1', 'su-req-i1d2']], ['su-req-i2', ['su-req-i2d1']]] as const;
-        ids.forEach(([id, details], i) => {
-            doc.getElementById(id)?.setProperties({ text: req.items[i]?.label ?? '' });
-            details.forEach((detailId, j) => doc.getElementById(detailId)?.setProperties({ text: this._ascii(req.items[i]?.details[j] ?? '') }));
-        });
+        ['su-req-i1', 'su-req-i2'].forEach((id, i) => doc.getElementById(id)?.setProperties({ text: req.items[i] ?? '' }));
         doc.getElementById('su-req-foot')?.setProperties({ text: this._ascii(req.footer) });
+        this._setClick(doc, 'su-req-info', ctx.onInfo);
     }
 
     private _renderMicCard(doc: UIKitDocument, ctx: SetupContext): void {
@@ -490,7 +489,7 @@ export class XRSetupScene {
         if (warn) {
             doc.getElementById('su-warn-title')?.setProperties({ text: this._ascii(warn.title) });
             doc.getElementById('su-warn-line')?.setProperties({ text: this._ascii(warn.line) });
-            this._setClick(doc, 'su-warn-info', () => this._openModal(doc, ctx, 'steps'));
+            this._setClick(doc, 'su-warn-info', ctx.onInfo);
         } else {
             this._applyGain(doc);
             this._wireGainDrag(doc);
@@ -566,7 +565,6 @@ export class XRSetupScene {
     // Fix returns to the card, Skip plays unscored and keeps the saved Input.
     private _openModal(doc: UIKitDocument, ctx: SetupContext, modal: Modal, name: 'Mic' | 'MIDI' = 'Mic'): void {
         this._setDisplay(doc, 'su-modal-notready', modal === 'notReady');
-        this._setDisplay(doc, 'su-modal-steps', modal === 'steps');
         this._setDisplay(doc, 'su-modal-bt', modal === 'bluetooth');
         if (modal === 'notReady') {
             const copy = notReadyCopy(name);
@@ -574,12 +572,6 @@ export class XRSetupScene {
             doc.getElementById('su-modal-line')?.setProperties({ text: copy.line });
             this._setClick(doc, 'su-fix', () => this._closeModal(doc));
             this._setClick(doc, 'su-skip', () => { this._closeModal(doc); ctx.onPlay(); });
-        } else if (modal === 'steps') {
-            const w = this._profile.headsetWarning;
-            doc.getElementById('su-steps-title')?.setProperties({ text: w?.stepsTitle ?? '' });
-            doc.getElementById('su-steps-l1')?.setProperties({ text: this._ascii(w?.steps[0] ?? '') });
-            doc.getElementById('su-steps-l2')?.setProperties({ text: this._ascii(w?.steps[1] ?? '') });
-            this._setClick(doc, 'su-steps-ok', () => this._closeModal(doc));
         } else {
             const b = this._profile.bluetoothReminder;
             doc.getElementById('su-bt-title')?.setProperties({ text: b?.title ?? '' });

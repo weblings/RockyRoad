@@ -12,8 +12,8 @@ test('Quest and Horizon OS carry the full profile', () => {
         assert.equal(p.quest, true);
         assert.deepEqual(p.builtInRouteLabels, ['default', 'speakerphone', 'headset earpiece']);
         assert.ok(p.builtInRouteLabels.every(isBuiltInMic));
-        assert.equal(p.requirements?.title, 'Needs both:');
-        assert.equal(p.headsetWarning?.stepsTitle, 'Mic not listed?');
+        assert.equal(p.requirements?.title, 'Needs both');
+        assert.equal(p.setupInfo?.title, 'External mic');
         assert.equal(p.bluetoothReminder?.title, 'Bluetooth Audio Reminder');
         assert.equal(p.autoSelectExternal, true);
     }

@@ -80,7 +80,7 @@ export class XRPreScene {
         onReposition: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onBack: () => void,
         // Opens the Setup panel for the selected part.
-        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune'>) => void,
+        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo'>) => void,
         // Returning from Setup keeps the chosen instrument and difficulty.
         keepSelection = false,
     ): void {
@@ -112,7 +112,7 @@ export class XRPreScene {
         onCalibratePlay: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onReposition: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onBack: () => void,
-        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune'>) => void,
+        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo'>) => void,
     ): void {
         const rerender = () => this._render(doc, sourced, tryLoadCalibration, onPlay, onCalibratePlay, onReposition, onBack, onSetup);
 

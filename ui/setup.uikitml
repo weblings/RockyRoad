@@ -345,14 +345,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-width: 0.1;
-    border-color: #8b8b8b;
     border-radius: 0.9;
-    color: #c8c8c8;
-    font-size: 1.1;
     cursor: pointer;
   }
   .info-btn:hover { background-color: #333333; }
+  .info-img { width: 1.8; height: 1.8; }
 
   /* Requirements card: bullet list, one span per line since uikit does not wrap. */
   .req-list {
@@ -363,9 +360,15 @@
     gap-column: 0.4;
     padding-left: 1.5;
   }
+  /* Text scale follows Grille: xl 2.0 title, md 1.4 item, xs 1.2 detail. Colors: default #fff, secondary #c8c8c8, muted #8c8c8c. */
+  .req-title {
+    color: #ffffff;
+    font-size: 2;
+    font-weight: bold;
+  }
   .req-item {
     color: #ffffff;
-    font-size: 1.5;
+    font-size: 1.4;
     font-weight: bold;
   }
   .req-row {
@@ -383,24 +386,9 @@
     background-color: #ffffff;
     border-radius: 0.35;
   }
-  .req-sub {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap-row: 0.5;
-    gap-column: 0.5;
-    padding-left: 1.6;
-  }
-  .req-subdot {
-    width: 0.6;
-    height: 0.6;
-    flex-shrink: 0;
-    border-width: 0.1;
-    border-color: #8b8b8b;
-    border-radius: 0.3;
-  }
+
   .req-foot {
-    color: #ffffff;
+    color: #c8c8c8;
     font-size: 1.2;
     padding-top: 0.4;
   }
@@ -549,13 +537,13 @@
     </div>
 
     <div id="su-req-card" class="card card-hidden">
-      <span id="su-req-title" class="card-title">Needs both:</span>
+      <div class="warn-line-row">
+        <span id="su-req-title" class="req-title">Needs both</span>
+        <button id="su-req-info" class="info-btn"><img src="setup-info-icon.svg" class="info-img" /></button>
+      </div>
       <div class="req-list">
         <div class="req-row"><div class="req-dot"></div><span id="su-req-i1" class="req-item">External mic</span></div>
-        <div class="req-sub"><div class="req-subdot"></div><span id="su-req-i1d1" class="card-line">detail</span></div>
-        <div class="req-sub"><div class="req-subdot"></div><span id="su-req-i1d2" class="card-line">detail</span></div>
         <div class="req-row"><div class="req-dot"></div><span id="su-req-i2" class="req-item">Bluetooth audio</span></div>
-        <div class="req-sub"><div class="req-subdot"></div><span id="su-req-i2d1" class="card-line">detail</span></div>
       </div>
       <span id="su-req-foot" class="req-foot">Footer</span>
     </div>
@@ -603,7 +591,7 @@
         <span id="su-warn-title" class="card-title">Headset mic warning</span>
         <div class="warn-line-row">
           <span id="su-warn-line" class="card-line">Warning line</span>
-          <button id="su-warn-info" class="info-btn"><span>i</span></button>
+          <button id="su-warn-info" class="info-btn"><img src="setup-info-icon.svg" class="info-img" /></button>
         </div>
       </div>
       <button id="su-tune" class="card-btn primary-dark">
@@ -632,12 +620,6 @@
         <button id="su-fix" class="card-btn primary-dark"><span>Fix</span></button>
         <button id="su-skip" class="card-btn primary-light"><span>Skip</span></button>
       </div>
-    </div>
-    <div id="su-modal-steps" class="card card-hidden">
-      <span id="su-steps-title" class="card-title">Mic not listed?</span>
-      <span id="su-steps-l1" class="card-line">line 1</span>
-      <span id="su-steps-l2" class="card-line">line 2</span>
-      <button id="su-steps-ok" class="card-btn primary-light"><span>OK</span></button>
     </div>
     <div id="su-modal-bt" class="card card-hidden">
       <span id="su-bt-title" class="card-title">Bluetooth Audio Reminder</span>

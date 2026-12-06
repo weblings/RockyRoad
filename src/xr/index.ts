@@ -12,6 +12,7 @@ import {
     AssetManager,
     CanvasTexture,
     DistanceGrabbable,
+    Group,
     Hovered,
     LinearFilter,
     Mesh,
@@ -48,6 +49,8 @@ import { loadAllSources, type SourcedEntry } from "../shared/SongSource";
 import { debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
+import { XRSetupInfoScene } from "./XRSetupInfoScene";
+import { headsetProfile } from "../shared/HeadsetProfile";
 import { XRSetupScene, type SetupContext } from "./XRSetupScene";
 import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
@@ -740,8 +743,10 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     setCalibrationPanelInteractive(false);
     world.globals.setCalibrationPanelInteractive = setCalibrationPanelInteractive;
 
+    // The Setup stack draws as whole groups (Setup, dim, modal) so view angle can't reorder them.
     // Setup uikit panel (Input choice and card), fixed 0.4m x 0.3m like the panels above.
-    const setupPanelObj = new Object3D();
+    const setupPanelObj = new Group();
+    setupPanelObj.renderOrder = 0;
     setupPanelObj.position.set(0, 0.169, 0);
     setupPanelObj.visible = false;
     const setupPanelEntity = world.createTransformEntity(setupPanelObj, {
@@ -769,9 +774,66 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
     }
     setSetupPanelInteractive(false);
+    orderPanel(setupPanelEntity, 0);
+
+    // PanelUISystem scales a document up to fit maxWidth x maxHeight, so modals set maxWidth to their own width.
+    // The UIKitDocument is itself a Group, so draw order must be set on it, not on the wrapper above it.
+    function orderPanel(entity: ReturnType<typeof world.createTransformEntity>, order: number): void {
+        const poll = (): void => {
+            const doc = entity.getValue(PanelDocument, 'document') as Group | null;
+            if (doc) { doc.renderOrder = order; return; }
+            setTimeout(poll, 100);
+        };
+        poll();
+    }
+
+    // Dim layer between Setup (z 0) and the modals over it (z 0.003). A separate panel gives it its own world depth.
+    const setupScrimObj = new Group();
+    setupScrimObj.renderOrder = 1;
+    setupScrimObj.position.set(0, 0.169, 0.0015);
+    setupScrimObj.visible = false;
+    const setupScrimEntity = world.createTransformEntity(setupScrimObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    setupScrimEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-scrim.json`,
+        maxWidth: 0.4,
+        maxHeight: 0.3,
+    });
+
+    // External mic info modal over Setup, same slot as the tuner modal.
+    const infoPanelObj = new Group();
+    infoPanelObj.renderOrder = 2;
+    infoPanelObj.position.set(0, 0.169, 0.003);
+    infoPanelObj.visible = false;
+    const infoPanelEntity = world.createTransformEntity(infoPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    infoPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-info.json`,
+        maxWidth: 0.28,
+        maxHeight: 0.3,
+    });
+
+    function setInfoPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!infoPanelEntity.hasComponent(RayInteractable)) infoPanelEntity.addComponent(RayInteractable);
+        } else if (infoPanelEntity.hasComponent(RayInteractable)) {
+            infoPanelEntity.removeComponent(RayInteractable);
+        }
+        const doc = infoPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setInfoPanelInteractive(false);
+    orderPanel(infoPanelEntity, 2);
+    orderPanel(setupScrimEntity, 1);
 
     // Tuner uikit panel — same slot/pattern as the panels above, fixed 0.4m x 0.3m.
-    const tunerPanelObj = new Object3D();
+    const tunerPanelObj = new Group();
+    tunerPanelObj.renderOrder = 2;
     // In front of the Setup panel, which it overlays as a modal.
     tunerPanelObj.position.set(0, 0.169, 0.003);
     tunerPanelObj.visible = false;
@@ -781,7 +843,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     });
     tunerPanelEntity.addComponent(PanelUI, {
         config: `${import.meta.env.BASE_URL}ui/tuner.json`,
-        maxWidth: 0.4,
+        maxWidth: 0.37,
         maxHeight: 0.3,
     });
 
@@ -800,6 +862,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
     }
     setTunerPanelInteractive(false);
+    orderPanel(tunerPanelEntity, 2);
 
     // ── Guitar/Bass highway grab bar + content-scroll node ──────────────────────
     // Sits "beneath" the fret volume. Grabbing it repositions the whole volume
@@ -940,13 +1003,34 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         void session?.end();
     }
 
+    function hideSetupInfo(): void {
+        infoPanelObj.visible = false;
+        setInfoPanelInteractive(false);
+        setupScrimObj.visible = false;
+    }
+
+    // Dims Setup and shows the info modal. OK returns to Setup.
+    function showSetupInfo(): void {
+        const info = headsetProfile(navigator.userAgent).setupInfo;
+        if (!info) return;
+        setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
+        infoPanelObj.visible = true;
+        setInfoPanelInteractive(true);
+        setupInfo.show(infoPanelEntity, info, () => {
+            hideSetupInfo();
+            setSetupPanelInteractive(true);
+        });
+    }
+
     function hideSetup(): void {
+        hideSetupInfo();
         setup.hide();
         setupPanelObj.visible = false;
         setSetupPanelInteractive(false);
     }
 
-    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune'>): void {
+    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo'>): void {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         setupPanelObj.visible = true;
@@ -956,19 +1040,22 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             onBack: () => showPreScene(sourced, true),
             onExitVR: exitVRFor,
             onTune: () => showTuner(ctx.part.tuningOffsets ?? []),
+            onInfo: showSetupInfo,
         });
     }
 
     function hideTuner(): void {
         tuner.hide();
+        setupScrimObj.visible = false;
         tunerPanelObj.visible = false;
         setTunerPanelInteractive(false);
     }
 
     // The tuner is a modal over Setup. Setup stays up with its mic open and goes inert behind it.
     function showTuner(tuningOffsets: number[]): void {
-        setup.setCovered(true);
+        setup.closeModals();
         setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
         tunerPanelObj.visible = true;
         setTunerPanelInteractive(true);
         tuner.show(tunerPanelEntity, tuningOffsets, closeTuner);
@@ -977,7 +1064,6 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     // Done returns to Setup.
     function closeTuner(): void {
         hideTuner();
-        setup.setCovered(false);
         setSetupPanelInteractive(true);
     }
 
@@ -1394,6 +1480,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     const preScene      = new XRPreScene();
     const setup         = new XRSetupScene();
     const tuner         = new XRTunerScene();
+    const setupInfo     = new XRSetupInfoScene();
     const activeScene   = new XRActiveScene();
     const settingsScene = new XRSettingsScene();
 

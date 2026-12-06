@@ -4,16 +4,19 @@ import { BUILT_IN_LABELS, isQuestUserAgent } from './MicLabel';
 
 export interface RequirementsCard {
     title: string;
-    items: readonly { label: string; details: readonly string[] }[];
+    items: readonly string[];
     footer: string;
+}
+
+/** Behind the one (i) on the requirements card and the headset warning. Fixed layout, see su-modal-steps. */
+export interface SetupInfo {
+    title: string;
+    lines: readonly string[];
 }
 
 export interface HeadsetWarning {
     title: string;
     line: string;
-    /** Behind the (i) on the plug-in line. */
-    stepsTitle: string;
-    steps: readonly string[];
 }
 
 export interface BluetoothReminder {
@@ -28,6 +31,7 @@ export interface HeadsetProfile {
     builtInRouteLabels: readonly string[];
     requirements: RequirementsCard | null;
     headsetWarning: HeadsetWarning | null;
+    setupInfo: SetupInfo | null;
     bluetoothReminder: BluetoothReminder | null;
     /** Pick an external input automatically when one appears. */
     autoSelectExternal: boolean;
@@ -37,18 +41,25 @@ const QUEST_PROFILE: HeadsetProfile = {
     quest: true,
     builtInRouteLabels: BUILT_IN_LABELS,
     requirements: {
-        title: 'Needs both:',
-        items: [
-            { label: 'External mic', details: ['Headset mic can\u2019t hear instruments', 'Plugs in to the USB-C port'] },
-            { label: 'Bluetooth audio', details: ['External mic mutes the speakers'] },
-        ],
+        title: 'Needs both',
+        items: ['External mic', 'Bluetooth audio'],
         footer: 'Don\u2019t have both? Just select Play.',
     },
     headsetWarning: {
         title: 'Headset mic can\u2019t hear instruments',
         line: 'Plug in a USB mic, then pick it in Mic.',
-        stepsTitle: 'Mic not listed?',
-        steps: ['Settings > Experimental >', 'External Microphone, then restart headset.'],
+    },
+    setupInfo: {
+        title: 'External mic',
+        lines: [
+            '1. Plug mic into headset USB-C port',
+            '2. Pick it in Mic.',
+            'Not listed? Settings > Experimental >',
+            'External Microphone, then',
+            'restart headset.',
+            '3. Connect Bluetooth audio.',
+            'External mic mutes headset speakers.',
+        ],
     },
     bluetoothReminder: {
         title: 'Bluetooth Audio Reminder',
@@ -64,6 +75,7 @@ const PLAIN_PROFILE: HeadsetProfile = {
     builtInRouteLabels: [],
     requirements: null,
     headsetWarning: null,
+    setupInfo: null,
     bluetoothReminder: null,
     autoSelectExternal: false,
 };
