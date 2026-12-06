@@ -59,6 +59,7 @@ import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
 import { loadSavedInput, loadSettings, type Settings } from "../shared/Settings";
 import { midiSource } from "../shared/MidiSource";
+import { MidiScoring } from "../shared/MidiNoteAdapter";
 import { fromHex } from "../shared/UIColor";
 import type {
     SongStructure, SongKeyboardNotes, SongInstrumentNotes, SongSection, SongInfo,
@@ -212,6 +213,7 @@ class HighwaySystem extends createSystem({}) {
                     scene.currentSecond += delta;
                 }
             }
+            (this.world.globals.keysScoreTick as (() => void) | undefined)?.();
             scene.draw(delta);
 
             // Guitar volume "scrolls": the fret window FretCamera would pan a
@@ -995,10 +997,33 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     // the Library/Settings cases above.
     world.globals.cancelCountdown = cancelCountdown;
 
+    // Keys scored from a MIDI keyboard. One per highway scene, torn down with it.
+    let keysScoring: {
+        scene: KeysPlayerScene3D; player: SongPlayer; scoring: MidiScoring; stopNotes: () => void; last: number;
+    } | null = null;
+
+    function stopKeysScoring(): void {
+        keysScoring?.stopNotes();
+        keysScoring = null;
+    }
+
+    // Only scores while a keyboard is connected, so Skip with no keyboard plays unscored.
+    world.globals.keysScoreTick = (): void => {
+        const k = keysScoring;
+        const state = midiSource.current.state;
+        if (!k || (state !== 'connected' && state !== 'first-note')) return;
+        const t = k.player.currentSecond;
+        // Any seek or rollback jumps the clock, so restart the run.
+        if (t < k.last - 0.05 || t > k.last + 1) { k.scoring.reset(); k.scene.resetDetection(); }
+        k.last = t;
+        k.scoring.sweep();
+    };
+
     // Disposes the mounted highway mesh and hides whichever grab bar owns it.
     // guitarGrabBarHit's own visual pill is a persistent sibling, not part of
     // highwayEntity, so disposing the mesh alone would leave it floating visible.
     function disposeHighway(): void {
+        stopKeysScoring();
         if (highwayEntity) {
             highwayEntity.dispose();
             highwayEntity = null;
@@ -1346,12 +1371,23 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     }
 
     // Setup releases MIDI when it hides, so reopen it for held keys. refresh() never prompts.
-    function showHeldKeys(): void {
+    function showHeldKeys(songPlayer: SongPlayer): void {
         const scene = world.globals.highwayScene;
         if (!(scene instanceof KeysPlayerScene3D)) return;
         const midi = loadSavedInput('Keys') === 'midi';
         scene.pressedKeys = midi ? midiSource.held : new Set();
-        if (midi) void midiSource.refresh();
+        if (!midi) { stopKeysScoring(); return; }
+        void midiSource.refresh();
+        if (keysScoring?.scene === scene) return; // same scene after Settings or calibration
+        stopKeysScoring();
+        const { notes, notesDetected } = scene.detectionState();
+        const scoring = new MidiScoring({
+            targets: notes.map(n => ({ time: n.TimeOffset, midi: n.Note })), notesDetected, time: songPlayer,
+        });
+        keysScoring = {
+            scene, player: songPlayer, scoring, last: songPlayer.currentSecond,
+            stopNotes: midiSource.onNote(e => scoring.noteOn(e.note)),
+        };
     }
 
     function showActiveScene(
@@ -1383,7 +1419,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setPreScenePanelInteractive(false);
         hideTuner();
         hideSetup();
-        showHeldKeys();
+        showHeldKeys(songPlayer);
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         playPanelObj.visible     = true;
