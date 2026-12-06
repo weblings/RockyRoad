@@ -289,3 +289,11 @@ Applies-when: smoothing or thresholding detector frames for a display
 In recorded Mary frames half of all per-pitch runs last one frame (10 ms median) and some blips reach probability 0.96. Real held notes have gaps of 16 to 130 ms. Probability thresholds with a short hold therefore flicker either way.
 
 **Fix:** smooth by duty cycle, lighting a key at 50 percent presence over 100 ms and clearing under 20 percent (`HeardKeys`). Measure run and gap lengths from a `polyphon-frames` log before picking constants.
+
+## A monophonic pitch detector can score single notes, not chords
+Tags: pitch-detection, autocorrelation, scoring, chords
+Applies-when: scoring guitar or bass from the mic, or judging hit rates on a chart with chords
+
+`PitchDetector` returns one pitch per frame, so a strummed chord matches at most one of its notes per frame and can match none. On a Quest, single notes scored as expected and chords noticeably worse (2026-12-06).
+
+**How to apply:** test mono scoring on single-note lines. Treat weak chord results as a detector limit, not a latency or window bug (RockyRoad-kyq).

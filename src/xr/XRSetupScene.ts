@@ -34,7 +34,7 @@ const MIN_GAIN = 1;
 const MAX_GAIN = 24;
 const GAIN_STEP = 0.5;
 // Lower than the detector default because the Quest mic is quiet.
-const XR_MIN_RMS = 0.001;
+export const XR_MIN_RMS = 0.001;
 // Same mapping as the desktop meter: full at rms 1/6, green once clearly audible.
 const METER_SCALE = 6;
 const METER_LIVE_RMS = 0.05;

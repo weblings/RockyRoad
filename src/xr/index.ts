@@ -53,7 +53,7 @@ import { XRTunerScene } from "./XRTunerScene";
 import { XRSetupInfoScene } from "./XRSetupInfoScene";
 import { XRSetupAlertScene, type SetupAlert } from "./XRSetupAlertScene";
 import { headsetProfile } from "../shared/HeadsetProfile";
-import { XRSetupScene, type SetupContext } from "./XRSetupScene";
+import { XRSetupScene, XR_MIN_RMS, type SetupContext } from "./XRSetupScene";
 import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
@@ -61,6 +61,11 @@ import { loadSavedInput, loadSettings, type Settings } from "../shared/Settings"
 import { micSource } from "../shared/MicSource";
 import { midiSource } from "../shared/MidiSource";
 import { MidiScoring } from "../shared/MidiNoteAdapter";
+import { MicTrackWatch, MonoPlayScoring } from "../shared/MonoPlayScoring";
+import { stringedTargets } from "../shared/MonoNoteAdapter";
+import { MonoRunRecorder } from "../shared/MonoRunRecording";
+import { tunerMinHz } from "../shared/TunerMachine";
+import { permissionState } from "../shared/PermissionState";
 import { NoteFramePipeline } from "../shared/NoteFramePipeline";
 import { HeardKeys } from "../shared/HeardKeys";
 import { PolyphonAdapter } from "../shared/PolyphonAdapter";
@@ -219,6 +224,7 @@ class HighwaySystem extends createSystem({}) {
                 }
             }
             (this.world.globals.keysScoreTick as (() => void) | undefined)?.();
+            (this.world.globals.monoScoreTick as (() => void) | undefined)?.();
             scene.draw(delta);
 
             // Guitar volume "scrolls": the fret window FretCamera would pan a
@@ -1026,11 +1032,78 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         k.sweep();
     };
 
+    // Guitar/bass scored from the mic. One per highway scene, torn down with it. The mic stays open until the library.
+    let monoScoring: { scene: FretPlayerScene3D; tick: () => void; stop: () => void } | null = null;
+
+    function stopMonoScoring(): void {
+        monoScoring?.stop();
+        monoScoring = null;
+    }
+
+    world.globals.monoScoreTick = (): void => monoScoring?.tick();
+
+    function startMonoScoring(songPlayer: SongPlayer, sourced: SourcedEntry, partName: string): void {
+        const scene = world.globals.highwayScene;
+        const part = sourced.entry.parts.find(p => p.name === partName);
+        const offsets = part?.tuningOffsets;
+        if (!(scene instanceof FretPlayerScene3D) || !part || !offsets || loadSavedInput(part.type) !== 'mic') {
+            stopMonoScoring();
+            return;
+        }
+        if (monoScoring?.scene === scene) return; // same scene after Settings or calibration
+        stopMonoScoring();
+
+        const { notes, notesDetected } = scene.detectionState();
+        const recorder = debugOn('mono-frames')
+            ? new MonoRunRecorder((event, data) => debugLog('mono-frames', event, data))
+            : null;
+        recorder?.start(notes, offsets);
+        const scoring = new MonoPlayScoring({
+            targets: stringedTargets(notes, offsets), notesDetected, time: songPlayer,
+            grace: () => scene.gracePeriodEndTime,
+            onReset: () => { scene.resetMockDetection(); recorder?.reset(); },
+            onTick: (sec, result) => recorder?.tick({ sec, hz: result?.frequency ?? null, grace: scene.gracePeriodEndTime }),
+        });
+
+        const open = (): void => {
+            // Setup clears the detection floor when it hides, so set it again before opening.
+            micSource.setDetection({ minRms: XR_MIN_RMS, minHz: tunerMinHz(offsets) });
+            // Play never prompts, since asking from inside XR is Setup's job.
+            void permissionState('microphone').then(async perm => {
+                if (perm !== 'granted' || monoScoring?.scene !== scene) return;
+                const det = await micSource.acquire();
+                debugLog('mono-frames', 'xr-mic', { ok: !!det, error: det ? undefined : String(micSource.lastError) });
+            });
+        };
+        const watch = new MicTrackWatch();
+        let reported = false;
+        open();
+        monoScoring = {
+            scene,
+            tick: () => {
+                const state = watch.check(micSource.currentStream?.getAudioTracks()[0], performance.now());
+                if (state === 'restart') {
+                    debugLog('mono-frames', 'xr-restart', { restarts: watch.restarts });
+                    micSource.release();
+                    open();
+                } else if (state === 'failed' && !reported) {
+                    reported = true;
+                    console.warn('[XR] Mic stopped delivering audio, scoring paused.');
+                    debugLog('mono-frames', 'xr-mic-failed', { restarts: watch.restarts });
+                }
+                const det = micSource.current;
+                if (state === 'ok' && det) scoring.tick(() => det.detect());
+            },
+            stop: () => recorder?.end(notesDetected),
+        };
+    }
+
     // Disposes the mounted highway mesh and hides whichever grab bar owns it.
     // guitarGrabBarHit's own visual pill is a persistent sibling, not part of
     // highwayEntity, so disposing the mesh alone would leave it floating visible.
     function disposeHighway(): void {
         stopKeysScoring();
+        stopMonoScoring();
         if (highwayEntity) {
             highwayEntity.dispose();
             highwayEntity = null;
@@ -1054,6 +1127,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setCalibrationPanelInteractive(false);
         (world.globals.songPlayer as SongPlayer | undefined)?.pause();
         disposeHighway();
+        micSource.release(); // song flow is over, drop the mic
         library.show(libraryPanelEntity, showPreScene);
     }
     world.globals.showLibrary = showLibrary;
@@ -1477,6 +1551,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         hideTuner();
         hideSetup();
         showHeldKeys(songPlayer);
+        startMonoScoring(songPlayer, entry, partName);
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         playPanelObj.visible     = true;
@@ -1617,6 +1692,9 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
         songPlayer.pause();
         songPlayer.seekTo(resumeAt);
+        // Replayed notes before the pause point aren't scored again, same as desktop.
+        const scene = world.globals.highwayScene;
+        if (scene instanceof FretPlayerScene3D) scene.gracePeriodEndTime = pausedAt;
 
         world.globals.rollbackState = { from: pausedAt, to: resumeAt, startMs: performance.now() };
 

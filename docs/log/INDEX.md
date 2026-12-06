@@ -38,3 +38,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-06 | MIDI keyboard scoring on desktop Keys ([[2026-12-06-midi-keys-scoring]]) | RockyRoad-n6k.1 |
 | 2026-12-06 | Key-shaped overlays for Keys on desktop and XR ([[2026-12-06-keys-key-shapes]]) | RockyRoad-n6k.3 |
 | 2026-12-06 | Keys mic scoring with Polyphon on desktop, cut from XR ([[2026-12-06-keys-mic-scoring]]) | RockyRoad-n6k.4 |
+| 2026-12-06 | Guitar and bass mic scoring in XR Play ([[2026-12-06-xr-mono-scoring]]) | RockyRoad-8e9 |
