@@ -314,7 +314,7 @@
                 "type": "svg",
                 "sourceTag": "img",
                 "properties": {
-                  "src": "tune-icon.svg",
+                  "src": "setup-icon.svg",
                   "class": "icon"
                 },
                 "dataUid": "uid-33"
@@ -323,7 +323,7 @@
                 "sourceTag": "span",
                 "type": "custom",
                 "children": [
-                  "Tune"
+                  "Setup"
                 ],
                 "properties": {
                   "class": "icon-label"
@@ -332,7 +332,7 @@
               }
             ],
             "properties": {
-              "id": "ps-tune",
+              "id": "ps-setup",
               "class": "action-btn primary-dark"
             },
             "dataUid": "uid-32"
@@ -1306,7 +1306,7 @@
       },
       "end": {
         "line": 390,
-        "column": 46
+        "column": 47
       }
     },
     "uid-34": {
@@ -1316,7 +1316,7 @@
       },
       "end": {
         "line": 391,
-        "column": 42
+        "column": 43
       }
     },
     "uid-35": {

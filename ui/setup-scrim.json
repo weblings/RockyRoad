@@ -1,0 +1,44 @@
+{
+  "element": {
+    "type": "container",
+    "sourceTag": "div",
+    "children": [],
+    "properties": {
+      "class": "panel"
+    },
+    "dataUid": "uid-1"
+  },
+  "classes": {
+    "panel": {
+      "content": {
+        "width": "40",
+        "height": "30",
+        "backgroundColor": "rgba(2, 2, 2, 0.84)",
+        "borderRadius": 1.2,
+        "pointerEvents": "none"
+      }
+    }
+  },
+  "ranges": {
+    "panel": {
+      "start": {
+        "line": 2,
+        "column": 2
+      },
+      "end": {
+        "line": 2,
+        "column": 8
+      }
+    },
+    "uid-1": {
+      "start": {
+        "line": 11,
+        "column": 0
+      },
+      "end": {
+        "line": 11,
+        "column": 25
+      }
+    }
+  }
+}

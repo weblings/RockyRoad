@@ -365,10 +365,52 @@
     .pre-action-row {
       width: 100%; display: flex; flex-direction: row; justify-content: center; gap: 8px; margin-top: 8px;
     }
-    .pre-tune-btn, .pre-play-btn {
+    .pre-setup-btn, .pre-play-btn {
       width: calc(50% - 4px); aspect-ratio: 15 / 3.6; padding: 0; font-weight: 500;
     }
-    .pre-tune-btn.hidden { display: none; }
+    .pre-setup-btn.hidden { display: none; }
+    /* Action row pinned to the bottom, 16px up like Back is 16px down. Free space splits above the content and above the row. */
+    .pre-screen .pre-content { align-self: stretch; padding-bottom: 16px; }
+    .pre-screen .pre-content > :first-child { margin-top: auto; }
+    .pre-screen .pre-action-row { margin-top: auto; }
+    @media (max-height: 700px) { .pre-screen .pre-content { margin: 0 auto; flex: 1 0 auto; } }
+
+    /* ── Setup screen (built on .pre-screen, .dropdown, .btn and the tuner's meter and slider) ── */
+    .su-row { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+    .su-lbl { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; }
+    .su-slot { display: contents; }
+    .su-card {
+      width: 100%; background: #242424; border-radius: 10px; padding: 14px 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    }
+    .su-title { font-size: 15px; font-weight: 600; color: #fff; }
+    .su-line { font-size: 13px; color: #8c8c8c; line-height: 1.35; text-wrap: balance; }
+    .su-card .btn { margin-top: 4px; }
+    .su-microw { display: flex; align-items: center; justify-content: center; gap: 8px 14px; flex-wrap: wrap; width: 100%; }
+    .su-step { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; }
+    .su-step .mk { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px; }
+    .su-step .tx { font-size: 14px; color: #fff; font-weight: 600; }
+    .su-step.todo .tx { color: #8b8b8b; }
+    .su-step .sb { display: block; font-size: 13px; color: #8c8c8c; font-weight: 400; margin-top: 2px; }
+    .su-lock { width: 16px; height: 16px; vertical-align: -4px; }
+    .su-tune { width: 100px; aspect-ratio: auto; padding: 8px 14px; font-weight: 500; }
+    .su-scrim { position: absolute; inset: 0; z-index: 50; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .su-modal {
+      background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 18px 22px; max-width: 320px; width: 100%;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    }
+    .su-modal .bar { display: flex; gap: 8px; margin-top: 6px; }
+    .su-modal .btn { min-width: 90px; }
+    .su-screen .dropdown-menu { left: 0; right: auto; }
+    .su-in { width: 120px; }
+    .su-info { background: none; border: 0; padding: 2px; display: flex; cursor: pointer; }
+    .su-info[hidden] { display: none; }
+    .su-info img { width: 18px; height: 18px; }
+    .su-in .dropdown-trigger { width: 100%; justify-content: space-between; }
+    @media (max-height: 480px) {
+      .su-card { padding: 10px 12px; gap: 6px; }
+      .su-modal { padding: 12px 16px; }
+    }
 
     /* ── Tuner screen ──────────────────────────────────────────────────────── */
     .tuner-screen {
@@ -397,13 +439,20 @@
     .tuner-main {
       display: flex; flex-direction: column; align-items: center; gap: 12px;
     }
+    /* Retune and Done sit 16px from the bottom like Back is from the top. Large's nav bar is out of flow, so its 65px is reserved. */
+    .tuner-body { align-items: stretch; }
+    .tuner-screen .tuner-main { margin: 0; padding-top: 4px; }
+    .tuner-screen .tuner-main[data-layout="large"] { padding-top: 22px; }
+    .tuner-main > :first-child { margin-top: auto; }
+    .tuner-actions-row { margin-top: auto; padding-top: 8px; }
+    .tuner-screen:has([data-layout="large"]) .tuner-body { padding-top: 65px; }
 
     /* Wraps so Gain drops under Input when the screen is narrow. */
     .tuner-controls-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px;
     }
     /* Same size and ratio as the Song page's .pre-action-row buttons (312px row, two halves). */
-    .tuner-actions-row { width: 312px; display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+    .tuner-actions-row { width: 312px; display: flex; justify-content: center; gap: 8px; }
     .tuner-action-btn { width: calc(50% - 4px); aspect-ratio: 15 / 3.6; padding: 0; font-weight: 500; }
     .tuner-ctrl-inline { display: flex; align-items: center; gap: 6px; }
     .tuner-ctrl-label-inline { font-size: 13px; font-weight: 600; color: #ffffff; white-space: nowrap; }
@@ -448,6 +497,8 @@
       position: relative;
       background: #1a1a1a; border-radius: 10px;
       overflow: hidden;
+      /* overflow:hidden lets flex shrink the wrap to nothing, so keep its height and let the body scroll. */
+      flex-shrink: 0;
     }
     #tuner-canvas { display: block; }
     [data-layout="large"] .tuner-boxes, [data-layout]:not([data-layout="large"]) #tuner-canvas { display: none; }
@@ -483,6 +534,11 @@
     }
     .tuner-box1-cents { position: absolute; top: calc(50% + 24px); font-size: 14px; color: #c8c8c8; white-space: nowrap; }
     .tuner-box1-bar.hidden, .tuner-box1-cents.hidden { display: none; }
+
+    /* Short screens (phone landscape): 80px boxes with a shorter bar and the cents label closer. */
+    [data-layout="medium"][data-short] .tuner-box1 { height: 80px; }
+    [data-short] .tuner-box1-bar { top: calc(50% - 12px); height: 24px; }
+    [data-short] .tuner-box1-cents { top: calc(50% + 16px); }
 
     .tuner-box2 { background: #111; display: flex; justify-content: space-around; padding: 10px 8px 0; }
     /* Check above the name, then a string line that fades out before the box bottom. */
@@ -583,8 +639,8 @@
        .active-back-btn) rather than the slightly taller default (9px) used elsewhere. */
     .active-bar .dropdown-trigger { padding-top: 8px; padding-bottom: 8px; }
   </style>
-    <script type="module" crossorigin src="./assets/desktop-CFbh9l-w.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/SongPlayer-5L8vwtsb.js">
+    <script type="module" crossorigin src="./assets/desktop-HgtfZkOt.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/MicLabel-C-jDcSrk.js">
   </head>
   <body>
     <canvas id="canvas"></canvas>
@@ -647,6 +703,6 @@
     </div>
 
     <div id="countdown-overlay" class="hidden"></div>
-
+
   </body>
 </html>
