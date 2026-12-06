@@ -12,6 +12,7 @@ import {
     AssetManager,
     CanvasTexture,
     DistanceGrabbable,
+    Group,
     Hovered,
     LinearFilter,
     Mesh,
@@ -38,6 +39,7 @@ Scene3D.xrMode = true;
 
 import { loadManifest } from "../shared/UIImage";
 import { KeysPlayerScene3D } from "../shared/KeysPlayerScene3D";
+import { MEASURED_KEY_GEOMETRY } from "../shared/KeyShapes";
 import { FretPlayerScene3D } from "../shared/FretPlayerScene3D";
 import { resolveNotesForDifficulty } from "../shared/DifficultyResolve";
 import { SongPlayer } from "../shared/SongPlayer";
@@ -45,13 +47,31 @@ import { CountdownTimer } from "../shared/CountdownTimer";
 import { CalibrationSystem } from "./CalibrationSystem";
 import { XRSongLibrary } from "./XRSongLibrary";
 import { loadAllSources, type SourcedEntry } from "../shared/SongSource";
-import { debugOn } from "../shared/DebugLog";
+import { debugLog, debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
-import { showMicSiteBlockedToast } from "./MicPermission";
+import { XRSetupInfoScene } from "./XRSetupInfoScene";
+import { XRSetupAlertScene, type SetupAlert } from "./XRSetupAlertScene";
+import { headsetProfile } from "../shared/HeadsetProfile";
+import { XRSetupScene, XR_MIN_RMS, type SetupContext } from "./XRSetupScene";
+import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
-import { loadSettings, type Settings } from "../shared/Settings";
+import { loadSavedInput, loadSettings, type Settings } from "../shared/Settings";
+import { micSource } from "../shared/MicSource";
+import { midiSource } from "../shared/MidiSource";
+import { MidiScoring } from "../shared/MidiNoteAdapter";
+import { MicTrackWatch, MonoPlayScoring } from "../shared/MonoPlayScoring";
+import { chordEvents, ChordScorer } from "../shared/ChordCheck";
+import { ChordRunRecorder } from "../shared/ChordDebug";
+import { stringedTargets } from "../shared/MonoNoteAdapter";
+import { MonoRunRecorder } from "../shared/MonoRunRecording";
+import { tunerMinHz } from "../shared/TunerMachine";
+import { permissionState } from "../shared/PermissionState";
+import { NoteFramePipeline } from "../shared/NoteFramePipeline";
+import { HeardKeys } from "../shared/HeardKeys";
+import { PolyphonAdapter } from "../shared/PolyphonAdapter";
+import { POLYPHON_LATENCY, polyphonConfigFromParams, polyphonOffsetFromParams } from "../shared/PolyphonConfig";
 import { fromHex } from "../shared/UIColor";
 import type {
     SongStructure, SongKeyboardNotes, SongInstrumentNotes, SongSection, SongInfo,
@@ -205,6 +225,8 @@ class HighwaySystem extends createSystem({}) {
                     scene.currentSecond += delta;
                 }
             }
+            (this.world.globals.keysScoreTick as (() => void) | undefined)?.();
+            (this.world.globals.monoScoreTick as (() => void) | undefined)?.();
             scene.draw(delta);
 
             // Guitar volume "scrolls": the fret window FretCamera would pan a
@@ -739,9 +761,126 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     setCalibrationPanelInteractive(false);
     world.globals.setCalibrationPanelInteractive = setCalibrationPanelInteractive;
 
+    // The Setup stack draws as whole groups (Setup, dim, modal) so view angle can't reorder them.
+    // Setup uikit panel (Input choice and card), fixed 0.4m x 0.3m like the panels above.
+    const setupPanelObj = new Group();
+    setupPanelObj.renderOrder = 0;
+    setupPanelObj.position.set(0, 0.169, 0);
+    setupPanelObj.visible = false;
+    const setupPanelEntity = world.createTransformEntity(setupPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    setupPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup.json`,
+        maxWidth: 0.4,
+        maxHeight: 0.3,
+    });
+
+    function setSetupPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!setupPanelEntity.hasComponent(RayInteractable)) {
+                setupPanelEntity.addComponent(RayInteractable);
+            }
+        } else {
+            if (setupPanelEntity.hasComponent(RayInteractable)) {
+                setupPanelEntity.removeComponent(RayInteractable);
+            }
+        }
+        const doc = setupPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setSetupPanelInteractive(false);
+    orderPanel(setupPanelEntity, 0);
+
+    // PanelUISystem scales a document up to fit maxWidth x maxHeight, so modals set maxWidth to their own width.
+    // The UIKitDocument is itself a Group, so draw order must be set on it, not on the wrapper above it.
+    function orderPanel(entity: ReturnType<typeof world.createTransformEntity>, order: number): void {
+        const poll = (): void => {
+            const doc = entity.getValue(PanelDocument, 'document') as Group | null;
+            if (doc) { doc.renderOrder = order; return; }
+            setTimeout(poll, 100);
+        };
+        poll();
+    }
+
+    // Dim layer between Setup (z 0) and the modals over it (z 0.015). A separate panel gives it its own world depth.
+    const setupScrimObj = new Group();
+    setupScrimObj.renderOrder = 1;
+    setupScrimObj.position.set(0, 0.169, 0.004);
+    setupScrimObj.visible = false;
+    const setupScrimEntity = world.createTransformEntity(setupScrimObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    setupScrimEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-scrim.json`,
+        maxWidth: 0.4,
+        maxHeight: 0.3,
+    });
+
+    // External mic info modal over Setup, same slot as the tuner modal.
+    const infoPanelObj = new Group();
+    infoPanelObj.renderOrder = 2;
+    infoPanelObj.position.set(0, 0.169, 0.015);
+    infoPanelObj.visible = false;
+    const infoPanelEntity = world.createTransformEntity(infoPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    infoPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-info.json`,
+        maxWidth: 0.28,
+        maxHeight: 0.3,
+    });
+
+    function setInfoPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!infoPanelEntity.hasComponent(RayInteractable)) infoPanelEntity.addComponent(RayInteractable);
+        } else if (infoPanelEntity.hasComponent(RayInteractable)) {
+            infoPanelEntity.removeComponent(RayInteractable);
+        }
+        const doc = infoPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setInfoPanelInteractive(false);
+    orderPanel(infoPanelEntity, 2);
+
+    // Fix or Skip and Bluetooth reminder modal over Setup, same slot as the info modal.
+    const alertPanelObj = new Group();
+    alertPanelObj.position.set(0, 0.169, 0.015);
+    alertPanelObj.visible = false;
+    const alertPanelEntity = world.createTransformEntity(alertPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    alertPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-alert.json`,
+        maxWidth: 0.32,
+        maxHeight: 0.3,
+    });
+
+    function setAlertPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!alertPanelEntity.hasComponent(RayInteractable)) alertPanelEntity.addComponent(RayInteractable);
+        } else if (alertPanelEntity.hasComponent(RayInteractable)) {
+            alertPanelEntity.removeComponent(RayInteractable);
+        }
+        const doc = alertPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setAlertPanelInteractive(false);
+    orderPanel(alertPanelEntity, 2);
+    orderPanel(setupScrimEntity, 1);
+
     // Tuner uikit panel — same slot/pattern as the panels above, fixed 0.4m x 0.3m.
-    const tunerPanelObj = new Object3D();
-    tunerPanelObj.position.set(0, 0.169, 0);
+    const tunerPanelObj = new Group();
+    tunerPanelObj.renderOrder = 2;
+    // In front of the Setup panel, which it overlays as a modal.
+    tunerPanelObj.position.set(0, 0.169, 0.015);
     tunerPanelObj.visible = false;
     const tunerPanelEntity = world.createTransformEntity(tunerPanelObj, {
         parent: grabBarEntity,
@@ -749,7 +888,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     });
     tunerPanelEntity.addComponent(PanelUI, {
         config: `${import.meta.env.BASE_URL}ui/tuner.json`,
-        maxWidth: 0.4,
+        maxWidth: 0.37,
         maxHeight: 0.3,
     });
 
@@ -768,6 +907,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
     }
     setTunerPanelInteractive(false);
+    orderPanel(tunerPanelEntity, 2);
 
     // ── Guitar/Bass highway grab bar + content-scroll node ──────────────────────
     // Sits "beneath" the fret volume. Grabbing it repositions the whole volume
@@ -870,10 +1010,109 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     // the Library/Settings cases above.
     world.globals.cancelCountdown = cancelCountdown;
 
+    // Keys scored from a MIDI keyboard or the mic (Polyphon). One per highway scene, torn down with it.
+    let keysScoring: {
+        scene: KeysPlayerScene3D; player: SongPlayer; input: 'midi' | 'mic'; live: boolean;
+        sweep: () => void; reset: () => void; stop: () => void; last: number;
+    } | null = null;
+
+    function stopKeysScoring(): void {
+        keysScoring?.stop();
+        keysScoring = null;
+    }
+
+    // MIDI scores only while a keyboard is connected, the mic only once the detector runs.
+    world.globals.keysScoreTick = (): void => {
+        const k = keysScoring;
+        if (!k) return;
+        const state = midiSource.current.state;
+        if (k.input === 'midi' ? state !== 'connected' && state !== 'first-note' : !k.live) return;
+        const t = k.player.currentSecond;
+        // Any seek or rollback jumps the clock, so restart the run.
+        if (t < k.last - 0.05 || t > k.last + 1) { k.reset(); k.scene.resetDetection(); }
+        k.last = t;
+        k.sweep();
+    };
+
+    // Guitar/bass scored from the mic. One per highway scene, torn down with it. The mic stays open until the library.
+    let monoScoring: { scene: FretPlayerScene3D; tick: () => void; stop: () => void } | null = null;
+
+    function stopMonoScoring(): void {
+        monoScoring?.stop();
+        monoScoring = null;
+    }
+
+    world.globals.monoScoreTick = (): void => monoScoring?.tick();
+
+    function startMonoScoring(songPlayer: SongPlayer, sourced: SourcedEntry, partName: string): void {
+        const scene = world.globals.highwayScene;
+        const part = sourced.entry.parts.find(p => p.name === partName);
+        const offsets = part?.tuningOffsets;
+        if (!(scene instanceof FretPlayerScene3D) || !part || !offsets || loadSavedInput(part.type) !== 'mic') {
+            stopMonoScoring();
+            return;
+        }
+        if (monoScoring?.scene === scene) return; // same scene after Settings or calibration
+        stopMonoScoring();
+
+        const { notes, notesDetected, chords } = scene.detectionState();
+        const recorder = debugOn('mono-frames')
+            ? new MonoRunRecorder((event, data) => debugLog('mono-frames', event, data))
+            : null;
+        recorder?.start(notes, offsets);
+        const events = chordEvents(notes, chords, offsets);
+        const chordRecorder = debugOn('chord-frames') ? new ChordRunRecorder(events) : null;
+        const scoring = new MonoPlayScoring({
+            targets: stringedTargets(notes, offsets), notesDetected, time: songPlayer,
+            grace: () => scene.gracePeriodEndTime,
+            chords: new ChordScorer(events, notesDetected, () => scene.gracePeriodEndTime),
+            onReset: () => { scene.resetMockDetection(); recorder?.reset(); },
+            onTick: (sec, result) => recorder?.tick({ sec, hz: result?.frequency ?? null, grace: scene.gracePeriodEndTime }),
+        });
+
+        const open = (): void => {
+            // Setup clears the detection floor when it hides, so set it again before opening.
+            micSource.setDetection({ minRms: XR_MIN_RMS, minHz: tunerMinHz(offsets) });
+            // Play never prompts, since asking from inside XR is Setup's job.
+            void permissionState('microphone').then(async perm => {
+                if (perm !== 'granted' || monoScoring?.scene !== scene) return;
+                const det = await micSource.acquire();
+                debugLog('mono-frames', 'xr-mic', { ok: !!det, error: det ? undefined : String(micSource.lastError) });
+            });
+        };
+        const watch = new MicTrackWatch();
+        let reported = false;
+        open();
+        monoScoring = {
+            scene,
+            tick: () => {
+                const state = watch.check(micSource.currentStream?.getAudioTracks()[0], performance.now());
+                if (state === 'restart') {
+                    debugLog('mono-frames', 'xr-restart', { restarts: watch.restarts });
+                    chordRecorder?.end(); // save the take before its detector goes
+                    micSource.release();
+                    open();
+                } else if (state === 'failed' && !reported) {
+                    reported = true;
+                    console.warn('[XR] Mic stopped delivering audio, scoring paused.');
+                    debugLog('mono-frames', 'xr-mic-failed', { restarts: watch.restarts });
+                }
+                const det = micSource.current;
+                if (state !== 'ok' || !det) return;
+                scoring.tick(() => det.detect(), () => det.recentAudio());
+                const label = micSource.currentStream?.getAudioTracks()[0]?.label ?? '';
+                chordRecorder?.tick(det, label, songPlayer.currentSecond, songPlayer.isPlaying);
+            },
+            stop: () => { recorder?.end(notesDetected); chordRecorder?.end(); },
+        };
+    }
+
     // Disposes the mounted highway mesh and hides whichever grab bar owns it.
     // guitarGrabBarHit's own visual pill is a persistent sibling, not part of
     // highwayEntity, so disposing the mesh alone would leave it floating visible.
     function disposeHighway(): void {
+        stopKeysScoring();
+        stopMonoScoring();
         if (highwayEntity) {
             highwayEntity.dispose();
             highwayEntity = null;
@@ -890,43 +1129,114 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         hideTuner();
+        hideSetup();
         playPanelObj.visible     = false;
         setPlayPanelInteractive(false);
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         (world.globals.songPlayer as SongPlayer | undefined)?.pause();
         disposeHighway();
+        micSource.release(); // song flow is over, drop the mic
         library.show(libraryPanelEntity, showPreScene);
     }
     world.globals.showLibrary = showLibrary;
 
+    // Setup's blocked cards say which permission to explain on the flat page. null leaves with no toast.
+    function exitVRFor(blocked: 'mic' | 'midi' | null): void {
+        const session = world.renderer.xr.getSession();
+        if (blocked) session?.addEventListener('end', blocked === 'mic' ? showMicSiteBlockedToast : showMidiSiteBlockedToast, { once: true });
+        void session?.end();
+    }
+
+    // Closes whichever Setup modal is open and drops the dim. Setup's own input is restored by the caller.
+    function hideSetupInfo(): void {
+        infoPanelObj.visible = false;
+        setInfoPanelInteractive(false);
+        alertPanelObj.visible = false;
+        setAlertPanelInteractive(false);
+        setupScrimObj.visible = false;
+    }
+
+    // Dims Setup and shows the Fix or Skip or Bluetooth modal. Each button closes it first, then acts.
+    function showSetupAlert(alert: SetupAlert): void {
+        setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
+        alertPanelObj.visible = true;
+        setAlertPanelInteractive(true);
+        setupAlertScene.show(alertPanelEntity, {
+            ...alert,
+            buttons: alert.buttons.map(b => ({
+                label: b.label,
+                onClick: () => {
+                    hideSetupInfo();
+                    setSetupPanelInteractive(true);
+                    b.onClick();
+                },
+            })),
+        });
+    }
+
+    // Dims Setup and shows the info modal. OK returns to Setup.
+    function showSetupInfo(): void {
+        const info = headsetProfile(navigator.userAgent).setupInfo;
+        if (!info) return;
+        setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
+        infoPanelObj.visible = true;
+        setInfoPanelInteractive(true);
+        setupInfo.show(infoPanelEntity, info, () => {
+            hideSetupInfo();
+            setSetupPanelInteractive(true);
+        });
+    }
+
+    function hideSetup(): void {
+        hideSetupInfo();
+        setup.hide();
+        setupPanelObj.visible = false;
+        setSetupPanelInteractive(false);
+    }
+
+    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo' | 'onAlert'>): void {
+        preScenePanelObj.visible = false;
+        setPreScenePanelInteractive(false);
+        setupPanelObj.visible = true;
+        setSetupPanelInteractive(true);
+        setup.show(setupPanelEntity, {
+            ...ctx,
+            onBack: () => showPreScene(sourced, true),
+            onExitVR: exitVRFor,
+            onTune: () => showTuner(ctx.part.tuningOffsets ?? []),
+            onInfo: showSetupInfo,
+            onAlert: showSetupAlert,
+        });
+    }
+
     function hideTuner(): void {
         tuner.hide();
+        setupScrimObj.visible = false;
         tunerPanelObj.visible = false;
         setTunerPanelInteractive(false);
     }
 
-    // Optional tuner panel (headset mics are unreliable, so Play never opens it on its own).
-    // Back returns to the Song page, Play runs onPlay even if the tuning wasn't finished.
-    function showTuner(sourced: SourcedEntry, tuningOffsets: number[], onPlay: () => void): void {
-        libraryPanelObj.visible = false;
-        setLibraryPanelInteractive(false);
-        preScenePanelObj.visible = false;
-        setPreScenePanelInteractive(false);
-        calibrationPanelObj.visible = false;
-        setCalibrationPanelInteractive(false);
+    // The tuner is a modal over Setup. Setup stays up with its mic open and goes inert behind it.
+    function showTuner(tuningOffsets: number[]): void {
+        setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
         tunerPanelObj.visible = true;
         setTunerPanelInteractive(true);
-        const back = () => showPreScene(sourced);
-        tuner.show(tunerPanelEntity, tuningOffsets, back, onPlay, (siteBlocked: boolean) => {
-            const session = world.renderer.xr.getSession();
-            if (siteBlocked) session?.addEventListener('end', showMicSiteBlockedToast, { once: true });
-            void session?.end();
-        });
+        tuner.show(tunerPanelEntity, tuningOffsets, closeTuner);
     }
 
-    function showPreScene(sourced: SourcedEntry): void {
+    // Done returns to Setup.
+    function closeTuner(): void {
         hideTuner();
+        setSetupPanelInteractive(true);
+    }
+
+    function showPreScene(sourced: SourcedEntry, keepSelection = false): void {
+        hideTuner();
+        hideSetup();
         libraryPanelObj.visible = false;
         setLibraryPanelInteractive(false);
         calibrationPanelObj.visible = false;
@@ -942,7 +1252,8 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             (sourced, partName, difficulty) => { void calibrateAndPlay(sourced, partName, difficulty); },
             repositionEntry,
             showLibrary,
-            (offsets, play) => showTuner(sourced, offsets, play),
+            ctx => showSetup(sourced, ctx),
+            keepSelection,
         );
     }
 
@@ -1064,6 +1375,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             scene.minKey = saved.fullKeyboard ? 21 : noteMin;
             scene.maxKey = saved.fullKeyboard ? 108 : noteMax;
             scene.syncHighwayBounds();
+            scene.keyGeometry = MEASURED_KEY_GEOMETRY;
             scene.rightHandColor = fromHex(saved.keysRightHandColor);
             scene.leftHandColor  = fromHex(saved.keysLeftHandColor);
 
@@ -1127,6 +1439,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         // leaving PreScene's panel visible alongside it causes z-fighting.
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
+        hideSetup();
         (world.globals.showCalibrationFineTune as ((d: () => void) => void) | undefined)?.(
             () => showActiveScene(entry, songPlayer, sections, totalDuration, noteMin, noteMax, availableDifficulties, difficulty, partName),
         );
@@ -1141,9 +1454,80 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         // PreScene, first-time calibration.
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
+        hideSetup();
         (world.globals.startCalibration as ((d: () => void) => void) | undefined)?.(
             () => showActiveScene(entry, songPlayer, sections, totalDuration, noteMin, noteMax, availableDifficulties, difficulty, partName),
         );
+    }
+
+    // Setup releases MIDI when it hides, so reopen it for held keys. refresh() never prompts.
+    function showHeldKeys(songPlayer: SongPlayer): void {
+        const scene = world.globals.highwayScene;
+        if (!(scene instanceof KeysPlayerScene3D)) return;
+        const saved = loadSavedInput('Keys');
+        const input = saved === 'mic' ? 'none' : saved; // Keys mic is off in XR, see XRSetupScene
+        const midi = input === 'midi';
+        scene.pressedKeys = midi ? midiSource.held : new Set();
+        if (midi) void midiSource.refresh();
+        if (!midi) { stopKeysScoring(); return; }
+        if (keysScoring?.scene === scene && keysScoring.input === input) return; // same scene after Settings or calibration
+        stopKeysScoring();
+        const { notes, notesDetected } = scene.detectionState();
+        const targets = notes.map(n => ({ time: n.TimeOffset, midi: n.Note }));
+        if (midi) {
+            const scoring = new MidiScoring({ targets, notesDetected, time: songPlayer });
+            const stopNotes = midiSource.onNote(e => scoring.noteOn(e.note));
+            keysScoring = {
+                scene, player: songPlayer, input, live: true, last: songPlayer.currentSecond,
+                sweep: () => scoring.sweep(), reset: () => scoring.reset(), stop: stopNotes,
+            };
+            return;
+        }
+        const config = polyphonConfigFromParams(new URLSearchParams(location.search));
+        const pipeline = new NoteFramePipeline({
+            targets, notesDetected, time: songPlayer, latency: () => POLYPHON_LATENCY, config,
+            scorer: { tolerance: 0, octaveFold: false }, devOffset: polyphonOffsetFromParams(new URLSearchParams(location.search)),
+        });
+        const heard = new HeardKeys(targets);
+        scene.pressedKeys = heard.keys;
+        let frames = 0, withNotes = 0, restarts = 0;
+        // A dead mic track stops the detector. Drop the shared stream and reopen it, a few tries at most.
+        const restart = (): void => {
+            if (keysScoring !== entry || restarts >= 3) return;
+            restarts++;
+            entry.live = false;
+            adapter.stop();
+            micSource.release();
+            window.setTimeout(() => {
+                if (keysScoring !== entry) return;
+                void adapter.start().then(ok => { if (keysScoring === entry) entry.live = ok; debugLog('polyphon', 'xr-restart', { ok, restarts }); });
+            }, 300);
+        };
+        const adapter = new PolyphonAdapter({
+            config,
+            onFrame: f => {
+                frames++; if (f.length) withNotes++;
+                const { on } = heard.update(f, songPlayer.currentSecond);
+                for (const midi of on) debugLog('polyphon', 'key-on', { midi, sec: songPlayer.currentSecond });
+                pipeline.feed(f);
+            },
+            onError: err => { debugLog('polyphon', 'error', { message: String(err) }); if (String(err).includes('track ended')) restart(); },
+        });
+        const statTimer = window.setInterval(() => debugLog('polyphon', 'xr-frames', {
+            frames, withNotes, observed: pipeline.observed, stats: adapter.stats,
+            trackState: micSource.currentStream?.getAudioTracks()[0]?.readyState, muted: micSource.currentStream?.getAudioTracks()[0]?.muted,
+        }), 2000);
+        const entry = {
+            scene, player: songPlayer, input, live: false, last: songPlayer.currentSecond,
+            sweep: () => pipeline.sweep(), reset: () => pipeline.reset(),
+            stop: () => { adapter.stop(); heard.clear(); window.clearInterval(statTimer); },
+        };
+        keysScoring = entry;
+        void adapter.start().then(ok => {
+            debugLog('polyphon', 'xr-start', { ok, notes: targets.length, pitches: [...new Set(targets.map(t => t.midi))].sort((a, b) => a - b).join(','), assets: config.assetBaseUrl, hasStream: !!micSource.currentStream });
+            if (keysScoring !== entry) adapter.stop(); // scene gone while starting
+            else entry.live = ok;
+        });
     }
 
     function showActiveScene(
@@ -1174,6 +1558,9 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         hideTuner();
+        hideSetup();
+        showHeldKeys(songPlayer);
+        startMonoScoring(songPlayer, entry, partName);
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         playPanelObj.visible     = true;
@@ -1268,6 +1655,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         playPanelObj.visible     = false;
         setPlayPanelInteractive(false);
         hideTuner();
+        hideSetup();
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         world.globals.updateActivePanel = undefined;
@@ -1313,6 +1701,9 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
         songPlayer.pause();
         songPlayer.seekTo(resumeAt);
+        // Replayed notes before the pause point aren't scored again, same as desktop.
+        const scene = world.globals.highwayScene;
+        if (scene instanceof FretPlayerScene3D) scene.gracePeriodEndTime = pausedAt;
 
         world.globals.rollbackState = { from: pausedAt, to: resumeAt, startMs: performance.now() };
 
@@ -1330,13 +1721,16 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     const library       = new XRSongLibrary(sourcedEntries);
     const preScene      = new XRPreScene();
+    const setup         = new XRSetupScene();
     const tuner         = new XRTunerScene();
+    const setupInfo     = new XRSetupInfoScene();
+    const setupAlertScene = new XRSetupAlertScene();
     const activeScene   = new XRActiveScene();
     const settingsScene = new XRSettingsScene();
 
     // ── Systems ───────────────────────────────────────────────────────────────
 
-    world.globals.tunerTick = () => tuner.tick(performance.now());
+    world.globals.tunerTick = () => { tuner.tick(performance.now()); setup.tick(); };
     world.registerSystem(CalibrationSystem);
     world.registerSystem(HighwaySystem);
 

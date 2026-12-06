@@ -1,0 +1,59 @@
+/* PROPOSED desktop Setup screen CSS (not in desktop.html yet). Builds on .pre-screen, .pre-content,
+   .dropdown, .btn and the tuner's meter and slider from desktop.css. */
+.su-row { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.su-lbl { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; }
+.su-card {
+  width: 100%; background: #242424; border-radius: 10px; padding: 14px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+.su-title { font-size: 15px; font-weight: 600; color: #fff; }
+.su-line { font-size: 13px; color: #8c8c8c; line-height: 1.35; }
+.su-line b { color: #c8c8c8; font-weight: 600; }
+.su-card .btn { margin-top: 4px; }
+.su-microw { display: flex; align-items: center; justify-content: center; gap: 8px 14px; flex-wrap: wrap; width: 100%; }
+.su-step { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; }
+.su-step .mk { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px; }
+.su-step .tx { font-size: 14px; color: #fff; font-weight: 600; }
+.su-step.todo .tx { color: #8b8b8b; }
+.su-step .sb { display: block; font-size: 13px; color: #8c8c8c; font-weight: 400; margin-top: 2px; }
+.su-lock { width: 16px; height: 16px; vertical-align: -4px; }
+.su-tune { width: 100px; aspect-ratio: auto; padding: 8px 14px; font-weight: 500; }
+.su-scrim { position: absolute; inset: 0; z-index: 50; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.su-modal {
+  background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 18px 22px; max-width: 320px; width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+.su-modal .bar { display: flex; gap: 8px; margin-top: 6px; }
+.su-modal .btn { min-width: 90px; }
+.su-screen .dropdown-menu { left: 0; right: auto; }
+.su-in { width: 120px; }
+.su-in .dropdown-trigger { width: 100%; justify-content: space-between; }
+@media (max-height: 480px) {
+  .su-card { padding: 10px 12px; gap: 6px; }
+  .su-modal { padding: 12px 16px; }
+}
+
+/* Action row variants (mock switch). Pinned bottom: free space splits above the content and above the bar, 16px under the bar like Back is 16px from the top. */
+.av-bottom .pre-screen .pre-content { align-self: stretch; padding-bottom: 16px; }
+.av-bottom .pre-screen .pre-content > :first-child { margin-top: auto; }
+.av-bottom .pre-action-row { margin-top: auto; }
+@media (max-height: 700px) { .av-bottom .pre-screen .pre-content { margin: 0 auto; flex: 1 0 auto; } }
+
+/* Song card variant: the compact row from desktop.html's max-height 480 block, applied at every height. */
+.sc-compact .pre-header { flex-direction: row; align-items: center; gap: 12px; background: #333333; border-radius: 8px; padding: 10px 12px; width: 100%; }
+.sc-compact .pre-art { width: 56px; height: 56px; margin-bottom: 0; }
+.sc-compact .pre-header-text { width: auto; flex: 1 1 0; min-width: 0; text-align: left; }
+.sc-compact .pre-song-name, .sc-compact .pre-artist-name { text-align: left; }
+.sc-compact .pre-song-name { font-size: 16px; }
+.sc-compact .pre-artist-name { font-size: 13px; margin-bottom: 0; }
+
+/* Pinned-bottom variant for the tuner: Retune/Done sit 16px from the bottom like Back is from the top. */
+.av-bottom .tuner-body { align-items: stretch; }
+.av-bottom .tuner-main { margin: 0; }
+.av-bottom .tuner-main > :first-child { margin-top: auto; }
+.av-bottom .tuner-actions-row { margin-top: auto; padding-top: 8px; }
+/* Large layout's nav bar is out of flow, so reserve its 65px to center content between Back and the buttons. */
+.av-bottom .tuner-screen:has([data-layout="large"]) .tuner-body { padding-top: 65px; }
+/* Offsets the gap and padding above the buttons so the space above and below the content matches. */
+.av-bottom .tuner-main { padding-top: 4px; }
+.av-bottom .tuner-main[data-layout="large"] { padding-top: 22px; }

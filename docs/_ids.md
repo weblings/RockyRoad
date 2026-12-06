@@ -11,6 +11,34 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-10-15-xr-tuner-mic-spike` | [log/2026-10-15-xr-tuner-mic-spike.md](log/2026-10-15-xr-tuner-mic-spike.md) | XR tuner: split and mic spike |
 | `2026-10-22-v0-3-0-release-prep` | [log/2026-10-22-v0-3-0-release-prep.md](log/2026-10-22-v0-3-0-release-prep.md) | 0.3.0 release prep and XR Library fixes |
 | `2026-10-27-v0-3-1-release-prep` | [log/2026-10-27-v0-3-1-release-prep.md](log/2026-10-27-v0-3-1-release-prep.md) | 0.3.1 release prep |
+| `2026-11-21-keyboard-midi-spike` | [log/2026-11-21-keyboard-midi-spike.md](log/2026-11-21-keyboard-midi-spike.md) | Keyboard MIDI spike and XR flow design |
+| `2026-11-21-mic-note-detection-spike` | [log/2026-11-21-mic-note-detection-spike.md](log/2026-11-21-mic-note-detection-spike.md) | Mic note detection spike: Polyphon vs Poly Peach (paused) |
+| `2026-11-21-polyphon-desktop-validation` | [log/2026-11-21-polyphon-desktop-validation.md](log/2026-11-21-polyphon-desktop-validation.md) | Polyphon desktop validation: Mary, Fur Elise and chords |
+| `2026-11-24-icon-origin-audit` | [log/2026-11-24-icon-origin-audit.md](log/2026-11-24-icon-origin-audit.md) | Icon origin audit: Vidstack and OpenMoji |
+| `2026-11-24-setup-hub-mock` | [log/2026-11-24-setup-hub-mock.md](log/2026-11-24-setup-hub-mock.md) | Setup hub mock: layout, owner decisions and flow doc rewrite |
+| `2026-11-24-setup-wrench-icon` | [log/2026-11-24-setup-wrench-icon.md](log/2026-11-24-setup-wrench-icon.md) | Setup wrench icon: crop and OpenMoji attribution |
+| `2026-12-01-desktop-setup-mock` | [log/2026-12-01-desktop-setup-mock.md](log/2026-12-01-desktop-setup-mock.md) | Desktop Setup hub mock and short-landscape tuner |
+| `2026-12-02-desktop-midi-cards` | [log/2026-12-02-desktop-midi-cards.md](log/2026-12-02-desktop-midi-cards.md) | Desktop Setup MIDI cards |
+| `2026-12-02-desktop-setup-screen` | [log/2026-12-02-desktop-setup-screen.md](log/2026-12-02-desktop-setup-screen.md) | Desktop Setup screen with None and Mic |
+| `2026-12-02-midi-source` | [log/2026-12-02-midi-source.md](log/2026-12-02-midi-source.md) | Shared MidiSource |
+| `2026-12-02-permission-helper` | [log/2026-12-02-permission-helper.md](log/2026-12-02-permission-helper.md) | Shared permission helper |
+| `2026-12-02-settings-switch-icon` | [log/2026-12-02-settings-switch-icon.md](log/2026-12-02-settings-switch-icon.md) | Settings-switch icon adoption |
+| `2026-12-02-setup-model` | [log/2026-12-02-setup-model.md](log/2026-12-02-setup-model.md) | Shared Setup model, copy, headset profile and saved Input |
+| `2026-12-02-xr-mic-extraction` | [log/2026-12-02-xr-mic-extraction.md](log/2026-12-02-xr-mic-extraction.md) | XR mic extraction onto the shared policy and MicSource |
+| `2026-12-02-xr-setup-mic` | [log/2026-12-02-xr-setup-mic.md](log/2026-12-02-xr-setup-mic.md) | XR Setup Mic card, permission cards and Quest-only cards |
+| `2026-12-02-xr-setup-midi` | [log/2026-12-02-xr-setup-midi.md](log/2026-12-02-xr-setup-midi.md) | XR Setup MIDI cards and checklist |
+| `2026-12-02-xr-setup-panel` | [log/2026-12-02-xr-setup-panel.md](log/2026-12-02-xr-setup-panel.md) | XR Setup panel shell with Input dropdown and None |
+| `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |
+| `2026-12-05-xr-setup-modals-scrim` | [log/2026-12-05-xr-setup-modals-scrim.md](log/2026-12-05-xr-setup-modals-scrim.md) | XR Setup modals on a separate scrim and modal panels |
+| `2026-12-06-guitar-chord-scoring` | [log/2026-12-06-guitar-chord-scoring.md](log/2026-12-06-guitar-chord-scoring.md) | Guitar chord scoring from the mic, and the Keys mic accuracy note |
+| `2026-12-06-keys-key-shapes` | [log/2026-12-06-keys-key-shapes.md](log/2026-12-06-keys-key-shapes.md) | Key-shaped overlays for Keys on desktop and XR |
+| `2026-12-06-keys-mic-scoring` | [log/2026-12-06-keys-mic-scoring.md](log/2026-12-06-keys-mic-scoring.md) | Keys mic scoring with Polyphon on desktop, cut from XR |
+| `2026-12-06-midi-keys-scoring` | [log/2026-12-06-midi-keys-scoring.md](log/2026-12-06-midi-keys-scoring.md) | MIDI keyboard scoring on desktop Keys |
+| `2026-12-06-note-tail-order` | [log/2026-12-06-note-tail-order.md](log/2026-12-06-note-tail-order.md) | Note tails drawn under note visuals |
+| `2026-12-06-setup-mic-meter` | [log/2026-12-06-setup-mic-meter.md](log/2026-12-06-setup-mic-meter.md) | Setup mic level meter |
+| `2026-12-06-setup-wrench-rotated` | [log/2026-12-06-setup-wrench-rotated.md](log/2026-12-06-setup-wrench-rotated.md) | Setup button wrench rotated 45 degrees |
+| `2026-12-06-v0-3-2-release-prep` | [log/2026-12-06-v0-3-2-release-prep.md](log/2026-12-06-v0-3-2-release-prep.md) | 0.3.2 release prep |
+| `2026-12-06-xr-mono-scoring` | [log/2026-12-06-xr-mono-scoring.md](log/2026-12-06-xr-mono-scoring.md) | Guitar and bass mic scoring in XR Play |
 | `aurora-docs-migration` | [archive/AuroraDocsMigrationPlan.md](archive/AuroraDocsMigrationPlan.md) | Migrate docs infra to Aurora's system (+ beads, AGENTS.md) |
 | `camera3d-conversion` | [archive/Camera3D.md](archive/Camera3D.md) | Camera3D.cs — Conversion Analysis |
 | `chart-player-game-conversion` | [archive/ChartPlayerGame.md](archive/ChartPlayerGame.md) | ChartPlayerGame.cs — Conversion Analysis |
@@ -18,6 +46,8 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `combined-project-plan` | [archive/CombinedProjectPlan.md](archive/CombinedProjectPlan.md) | Combined Project Plan — v1 + XRProto → Single Build |
 | `files-out-of-scope` | [archive/FilesOutOfScope.md](archive/FilesOutOfScope.md) | Files Out of Scope — Conversion Notes |
 | `implementation-plan` | [planning/ImplementationPlan.md](planning/ImplementationPlan.md) | ChartPlayer → Three.js Implementation Plan |
+| `keyboard-midi-input` | [planning/KeyboardMidiInput.md](planning/KeyboardMidiInput.md) | Keyboard MIDI input |
+| `keyboard-midi-xr-flow` | [planning/KeyboardMidiXRFlow.md](planning/KeyboardMidiXRFlow.md) | Keyboard MIDI XR flow |
 | `lesson-desktop-dom` | [lessons/desktop-dom.md](lessons/desktop-dom.md) | Desktop DOM/CSS |
 | `lesson-engine-dev-environment` | [lessons/engine/dev-environment.md](lessons/engine/dev-environment.md) | Engine — dev environment and debugging setup |
 | `lesson-engine-runtime-apis` | [lessons/engine/runtime-apis.md](lessons/engine/runtime-apis.md) | Engine — IWSDK / Three.js / Web Audio API facts |

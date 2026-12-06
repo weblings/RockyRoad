@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Scene3D } from "../shared/Scene3D";
 import { CountdownTimer } from "../shared/CountdownTimer";
 import { loadSettings, saveSettings, type Settings } from "../shared/Settings";
-import type { SongIndexEntry, SongIndexPart } from "../shared/SongIndex";
+import type { SongIndexEntry } from "../shared/SongIndex";
 import { Dropdown, type DropdownOption } from "./Dropdown";
 import type { LocalUploadSource } from "./LocalUploadSource";
 
@@ -50,17 +50,6 @@ export class App {
 
     // Called when a settings toggle changes — ActiveSceneScreen uses this to live-update the scene.
     onSettingsChange: ((settings: Settings) => void) | null = null;
-
-    // Stringified StringSemitoneOffsets of the last instrument that passed through the tuner.
-    // null = first song of session; updated on every tuner exit (complete or skip).
-    lastTuningKey: string | null = null;
-
-    // Returns true if the tuner should auto-fire before playing this part.
-    // False for non-stringed instruments or if tuning hasn't changed since last time.
-    shouldAutoTune(part: SongIndexPart): boolean {
-        if (!TUNER_ENABLED || !part.tuningOffsets) return false;
-        return this.lastTuningKey !== JSON.stringify(part.tuningOffsets);
-    }
 
     private lastTime = 0;
     private currentScreen: IScreen | null = null;

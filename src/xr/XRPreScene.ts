@@ -4,6 +4,7 @@ import type { SourcedEntry } from "../shared/SongSource";
 import type { SongIndexPart } from "../shared/SongIndex";
 import { PART_LABEL, resolveDefaultPart } from "../shared/InstrumentSelect";
 import { loadSettings, saveSettings } from "../shared/Settings";
+import type { SetupContext } from "./XRSetupScene";
 import type { DynamicOption, OptionMenuLayout } from "./OptionDropdown";
 import { OptionDropdown } from "./OptionDropdown";
 import { difficultyOptionLabel, difficultyPercentLabel, nearestRankForPercentage } from "../shared/DifficultyDisplay";
@@ -31,6 +32,11 @@ function truncate(s: string, max: number): string {
     // (see the "Missing-glyph character set keeps growing — assume any non-ASCII
     // typographic character is unsupported until tested" lesson).
     return s.length > max ? s.slice(0, max - 3) + '...' : s;
+}
+
+/** Parts with a Setup page: Keys and stringed parts. */
+function hasSetup(part: SongIndexPart): boolean {
+    return part.type === 'Keys' || !!part.tuningOffsets;
 }
 
 export class XRPreScene {
@@ -73,15 +79,19 @@ export class XRPreScene {
         // Saved calibration exists — load song then open fine-tune panel directly.
         onReposition: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onBack: () => void,
-        // Opens the tuner with the selected part's tuning offsets. play is what the tuner's Play button runs.
-        onTune: (tuningOffsets: number[], play: () => void) => void,
+        // Opens the Setup panel for the selected part.
+        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo' | 'onAlert'>) => void,
+        // Returning from Setup keeps the chosen instrument and difficulty.
+        keepSelection = false,
     ): void {
-        this._selectedPart = null;
-        this._selectedDifficulty = null;
+        if (!keepSelection) {
+            this._selectedPart = null;
+            this._selectedDifficulty = null;
+        }
 
         const proceed = (doc: UIKitDocument) => {
             this._doc = doc;
-            this._render(doc, sourced, tryLoadCalibration, onPlay, onCalibratePlay, onReposition, onBack, onTune);
+            this._render(doc, sourced, tryLoadCalibration, onPlay, onCalibratePlay, onReposition, onBack, onSetup);
         };
 
         if (this._doc) { proceed(this._doc); return; }
@@ -102,9 +112,9 @@ export class XRPreScene {
         onCalibratePlay: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onReposition: (sourced: SourcedEntry, partName: string, difficulty: number | null) => void,
         onBack: () => void,
-        onTune: (tuningOffsets: number[], play: () => void) => void,
+        onSetup: (ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo' | 'onAlert'>) => void,
     ): void {
-        const rerender = () => this._render(doc, sourced, tryLoadCalibration, onPlay, onCalibratePlay, onReposition, onBack, onTune);
+        const rerender = () => this._render(doc, sourced, tryLoadCalibration, onPlay, onCalibratePlay, onReposition, onBack, onSetup);
 
         const { entry } = sourced;
 
@@ -132,10 +142,10 @@ export class XRPreScene {
         // Re-derives every render, not just once per mount — switching Instrument changes
         // calibration type entirely (Keys vs. Guitar family).
         const hasSavedCal = !!selectedPart && tryLoadCalibration(selectedPart.type);
-        // Tuned parts get Tune in the secondary slot, with Reposition left to the Play HUD.
-        const tuningOffsets = selectedPart?.tuningOffsets;
-        this._setDisplay(doc, 'ps-recal', hasSavedCal && !tuningOffsets);
-        this._setDisplay(doc, 'ps-tune', !!tuningOffsets);
+        // Parts with a Setup page get Setup in the secondary slot, and Reposition moves onto it.
+        const setupPart = !!selectedPart && hasSetup(selectedPart);
+        this._setDisplay(doc, 'ps-recal', hasSavedCal && !setupPart);
+        this._setDisplay(doc, 'ps-setup', setupPart);
 
         this._setDisabled(doc.getElementById('ps-play'), !hasPart);
 
@@ -162,10 +172,13 @@ export class XRPreScene {
             (hasSavedCal ? onPlay : onCalibratePlay)(sourced, partName, this._selectedDifficulty);
         };
         this._setClick(doc, 'ps-play', play);
-        if (hasSavedCal) {
-            this._setClick(doc, 'ps-recal', () => { commitInstrument(); onReposition(sourced, partName, this._selectedDifficulty); });
+        const reposition = (): void => { commitInstrument(); onReposition(sourced, partName, this._selectedDifficulty); };
+        if (hasSavedCal) this._setClick(doc, 'ps-recal', reposition);
+        if (setupPart) {
+            this._setClick(doc, 'ps-setup', () => onSetup({
+                part: selectedPart, hasSavedCal, onPlay: play, onReposition: reposition,
+            }));
         }
-        if (tuningOffsets) this._setClick(doc, 'ps-tune', () => onTune(tuningOffsets, play));
     }
 
     // Instrument dropdown popover — same shape as Play's Difficulty (renderDynamic(), since the

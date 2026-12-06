@@ -210,3 +210,66 @@ headset browser. `VITE_DEBUG` (comma list of features in `DebugLog.ts`) and `VIT
 `import.meta.env`, so a git-ignored `.env.local` (restart the dev server) reaches every client, and
 `?debug=` / `?fakeSongs=` override per page. Keep each behind `import.meta.env.DEV` and grep `dist/` after a
 build to confirm none of it ships. See `Setup.md`.
+
+---
+
+## `erasableSyntaxOnly` rejects constructor parameter properties
+Tags: typescript, tsconfig, erasableSyntaxOnly, constructor
+Applies-when: writing `constructor(private x: T)` in a new class
+
+`tsc` fails with TS1294 on `private`/`readonly` parameter properties because the project enables `erasableSyntaxOnly`.
+
+**How to apply:** declare the fields on the class and assign them in the constructor body, as the existing screens do.
+
+---
+
+## Drive the dev server with Playwright over https and patch fixtures at the route
+Tags: playwright, vite, mkcert, measurement, fake-songs
+Applies-when: measuring or screenshotting a built desktop screen in a real browser
+
+The dev server serves https (mkcert), so use `ignoreHTTPSErrors` and Playwright's `channel: 'chrome'`. Fake mic needs
+`--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`, and a `navigator.permissions.query` init script fakes
+prompt or denied. `VITE_FAKE_SONGS` parts carry no `tuningOffsets`, so guitar Setup and Tune stay hidden. Rewrite the served
+`src/shared/SongSource.ts` with `page.route` instead of editing it. The `/manifest.json` 500 in the console is the missing song server.
+
+---
+
+## `npm test` runs `tsx --test`, and vitest fails every suite here
+Tags: tests, tsx, vitest, node-test
+Applies-when: running or adding tests in `tests/`
+
+Tests use `node:test` through `tsx --test tests/*.test.ts`. Running `vitest` reports every file as a failed suite with "no tests",
+from either drive-letter case, so the failure says nothing about the code.
+
+**How to apply:** run `npm test`. Use vitest only if a package adds it, and check `package.json` scripts first.
+
+---
+
+## The dev MCP tools expect Vite on port 5199, not the project's 8081
+Tags: iwsdk, mcp, vite, port, emulator
+Applies-when: using `browser_screenshot`, `xr_*` or `ecs_*` tools to check a panel in the dev emulator
+
+With `npx vite` serving on 8081, every `mcp__iwsdk-dev-mcp__*` call failed with "Failed to connect to Vite dev server on port 5199", so the XR Setup fit line could not be measured. The headless browser and the MCP websocket did connect, only the tool-side port differed.
+
+**How to apply:** before promising an emulator measurement, run one screenshot call. If it reports 5199, fix the MCP port or use a Playwright script (see the Playwright entry above) instead of retrying.
+
+---
+
+## An agent session cannot enter the emulator's XR session
+Tags: iwsdk, mcp, emulator, xr-session, enter-vr
+Applies-when: planning to screenshot an XR panel (Setup, Song, tuner) in the dev emulator from an agent session
+
+On port 8081 `browser_screenshot` and `browser_reload_page` worked and showed the desktop library, but `xr_accept_session` failed with "No session has been offered". Entering VR needs the page's Enter VR click or the V key, and no MCP tool sends either, so no XR panel could be reached or measured.
+
+**How to apply:** before promising a fit measurement, check whether a click or key tool exists. If not, ask the user to enter VR and open the panel, or drive the page with a Playwright script that clicks Enter VR.
+
+---
+
+## `tsc` and `npm test` never touch `.uikitml`, so a bad panel edit passes both
+Tags: uikitml, vite, compile, verification, outDir
+Applies-when: editing `ui/*.uikitml` when the emulator is unavailable
+
+`npx tsc --noEmit` and `npm test` passed after a `setup.uikitml` edit while saying nothing about the markup. The panels compile only inside the Vite plugin, which logs "N compiled, M failed" and writes `public/ui/*.json` (gitignored).
+
+**How to apply:** run `npx vite build --outDir <scratch dir>` and read the "compiled, failed" line, then grep the new `public/ui/<name>.json` for bare `"padding"`, `"margin"` and `"gap"`. This proves the file compiles, not that it fits or renders.
+

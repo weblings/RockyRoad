@@ -8,7 +8,7 @@ import { makeColor, lerp as lerpColor } from "./UIColor";
 import { STRING_COLOR_NAMES, STRING_COLOR_OFFSET, stringColor } from "./StringColors";
 import type { UIColor } from "./UIColor";
 import { lerp, clamp } from "./MathUtil";
-import type { SongStructure, SongInstrumentNotes, SongInstrumentPart, SongNote, CentsOffset } from "./SongFormat";
+import type { SongStructure, SongInstrumentNotes, SongInstrumentPart, SongNote, SongChordDefinition, CentsOffset } from "./SongFormat";
 import { ESongNoteTechnique } from "./SongFormat";
 type TechFlag = typeof ESongNoteTechnique[keyof typeof ESongNoteTechnique];
 
@@ -129,6 +129,7 @@ export class FretPlayerScene3D extends ChartScene3D {
     // Frame-local flag: true while drawing a note in the grace period.
     // Set in the drawQuads note loop; read by drawSingleNote and drawChordOutline.
     private _isGraceDraw = false;
+    private readonly pendingTails: { height: number; draw: () => void }[] = [];
 
     // Frame state — reset each DrawQuads call
     private minFret = 0;
@@ -217,10 +218,10 @@ export class FretPlayerScene3D extends ChartScene3D {
         this.noteScoredHit     = new Uint8Array(instrumentNotes.Notes.length);
     }
 
-    // Exposes detection arrays so NoteDetector can write results the scene reads.
+    // Exposes detection arrays so NoteScorer can write results the scene reads.
     // The Int8Array is shared — writes are immediately visible to draw code.
-    detectionState(): { notes: SongNote[], notesDetected: Int8Array } {
-        return { notes: this.instrumentNotes.Notes, notesDetected: this.notesDetected };
+    detectionState(): { notes: SongNote[], notesDetected: Int8Array, chords: SongChordDefinition[] } {
+        return { notes: this.instrumentNotes.Notes, notesDetected: this.notesDetected, chords: this.instrumentNotes.Chords ?? [] };
     }
 
     // Resets mock detection state — call when seeking or toggling mockDetection.
@@ -419,6 +420,7 @@ export class FretPlayerScene3D extends ChartScene3D {
         }
 
         // ── 6. Draw all notes (backward — furthest ahead renders first = under) ─
+        const noteStart = this.quadBatch.quadCount;
         for (let p = lastNoteIdx; p >= this.startNotePosition; p--) {
             const note = notes[p];
             if (note.TimeOffset > this.endTime) continue;
@@ -427,6 +429,13 @@ export class FretPlayerScene3D extends ChartScene3D {
             this.drawNote(note);
         }
         this._isGraceDraw = false;
+
+        // Tails go under every note visual, lowest string first so higher ones overlap lower.
+        const tailStart = this.quadBatch.quadCount;
+        this.pendingTails.sort((a, b) => a.height - b.height);
+        for (const tail of this.pendingTails) tail.draw();
+        this.pendingTails.length = 0;
+        this.quadBatch.moveQuadsUnder(tailStart, noteStart);
 
         // ── 7. String lines at the "now" face ─────────────────────────────────
         for (let str = 0; str < this.numStrings; str++) {
@@ -470,10 +479,20 @@ export class FretPlayerScene3D extends ChartScene3D {
             const flashColor: UIColor = this.noteScoredHit[i]
                 ? makeColor(1, 1, 1, alpha)
                 : makeColor(1, 0.15, 0.15, alpha);
-            const strOff = this.getStringOffset(notes[i].String);
-            const yMid = this.getStringHeight(strOff);
-            this.drawFretVerticalLine(notes[i].Fret - 1, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
-            this.drawFretVerticalLine(notes[i].Fret,     this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            const { String: str, Fret, HandFret, ChordID } = notes[i];
+            // A chord stored as one event has no String, so flash each string of its shape.
+            const shape: [number, number][] = str != null
+                ? [[str, Fret]]
+                : (this.getChord(ChordID)?.Frets ?? []).map((f, s): [number, number] => [s, f]);
+            for (const [s, fret] of shape) {
+                if (fret < 0) continue;
+                const yMid = this.getStringHeight(this.getStringOffset(s));
+                // Open strings have no fret of their own, so flash the edges of their drawn span.
+                const low  = fret === 0 ? this.handSpanLow(HandFret)  : fret - 1;
+                const high = fret === 0 ? this.handSpanHigh(HandFret) : fret;
+                this.drawFretVerticalLine(low,  this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+                this.drawFretVerticalLine(high, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            }
         }
 
         // ── 9. Current chord / finger overlays ────────────────────────────────
@@ -609,7 +628,8 @@ export class FretPlayerScene3D extends ChartScene3D {
                 this.minFret = Math.min(this.minFret, note.HandFret);
                 this.maxFret = Math.max(this.maxFret, note.HandFret + 3);
 
-                this.drawFlatImage(this.stringNoteTrailImages[note.String], drawFret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.05);
+                this.pendingTails.push({ height: this.getStringHeight(stringOffset), draw: () =>
+                    this.drawFlatImage(this.stringNoteTrailImages[note.String], drawFret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.05) });
             }
 
             if (!isCurrent || drawCurrent) {
@@ -626,20 +646,23 @@ export class FretPlayerScene3D extends ChartScene3D {
                 this.maxFret = Math.max(this.maxFret, drawFret);
 
                 // Sustain trail
-                if (isSlide) {
-                    const slideTo = note.SlideFret ?? drawFret;
-                    this.drawImageTrail(
-                        this.stringNoteTrailImages[note.String], stringColor, 0.03,
-                        new THREE.Vector3(drawFret - 0.5, this.getStringHeight(stringOffset), noteHeadTime),
-                        new THREE.Vector3(slideTo - 0.5,  this.getStringHeight(stringOffset), noteHeadTime + noteSustain),
-                    );
-                } else if (isBend) {
-                    this.drawBend(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeLength, stringOffset, note.CentsOffsets!, stringColor);
-                } else if (isVibrato) {
-                    this.drawVibrato(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeOffset + note.TimeLength, this.getStringHeight(stringOffset), stringColor);
-                } else {
-                    this.drawFlatImage(this.stringNoteTrailImages[note.String], note.Fret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.03);
-                }
+                const fret = drawFret;
+                this.pendingTails.push({ height: this.getStringHeight(stringOffset), draw: () => {
+                    if (isSlide) {
+                        const slideTo = note.SlideFret ?? fret;
+                        this.drawImageTrail(
+                            this.stringNoteTrailImages[note.String], stringColor, 0.03,
+                            new THREE.Vector3(fret - 0.5, this.getStringHeight(stringOffset), noteHeadTime),
+                            new THREE.Vector3(slideTo - 0.5,  this.getStringHeight(stringOffset), noteHeadTime + noteSustain),
+                        );
+                    } else if (isBend) {
+                        this.drawBend(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeLength, stringOffset, note.CentsOffsets!, stringColor);
+                    } else if (isVibrato) {
+                        this.drawVibrato(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeOffset + note.TimeLength, this.getStringHeight(stringOffset), stringColor);
+                    } else {
+                        this.drawFlatImage(this.stringNoteTrailImages[note.String], note.Fret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.03);
+                    }
+                } });
             }
 
             if (!isCurrent || drawCurrent) {

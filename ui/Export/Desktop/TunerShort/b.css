@@ -1,0 +1,14 @@
+/* Proposed short-landscape layout (option B). Appended after desktop.css, so it wins ties.
+   display:contents on body and main makes nav, controls, actions and the wrap grid items of .tuner-screen. */
+.tuner-screen:has(.tuner-main[data-short]) {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto;
+  align-items: center; align-content: start; gap: 8px 12px; padding: 8px 12px 12px; overflow-y: auto;
+}
+.tuner-screen:has(.tuner-main[data-short]) .tuner-body,
+.tuner-screen:has(.tuner-main[data-short]) .tuner-main { display: contents; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-nav-bar { position: static; padding: 0; grid-area: 1 / 1; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-controls-row { grid-area: 1 / 2; flex-wrap: nowrap; gap: 8px 16px; margin: 0; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-actions-row { grid-area: 1 / 3; width: auto; margin: 0; padding: 0; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-actions-row .btn-light { display: none; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-action-btn { width: auto; aspect-ratio: auto; padding: 8px 14px; font-size: 14px; }
+.tuner-screen:has(.tuner-main[data-short]) .tuner-canvas-wrap { grid-area: 2 / 1 / 3 / -1; justify-self: center; margin: 0; }

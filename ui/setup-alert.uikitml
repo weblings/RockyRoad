@@ -1,0 +1,76 @@
+<style>
+  /* Scale: 1 unit = 1cm. Fix or Skip and Bluetooth reminder modal over Setup, on its own panel. Classes are hand-duplicated (no @import). */
+  .panel {
+    width: 32;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap-row: 0.6;
+    gap-column: 0.6;
+    padding-top: 1.4;
+    padding-right: 1.2;
+    padding-bottom: 1.4;
+    padding-left: 1.2;
+    background-color: #1a1a1a;
+    border-width: 0.1;
+    border-color: #333333;
+    border-radius: 0.8;
+    font-family: inter;
+    font-weight: medium;
+    pointer-events: none;
+  }
+  /* Text scale follows Grille: xl 2.0 title, xs 1.2 lines (muted #8c8c8c). */
+  .title {
+    color: #ffffff;
+    font-size: 2;
+    font-weight: bold;
+  }
+  .line {
+    color: #8c8c8c;
+    font-size: 1.2;
+  }
+  .buttons {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap-row: 1;
+    gap-column: 1;
+    margin-top: 0.7;
+  }
+  .btn {
+    width: 10;
+    height: 2.8;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5;
+    font-size: 1.3;
+    font-weight: medium;
+    cursor: pointer;
+  }
+  .primary-dark {
+    background-color: #333333;
+    color: #ffffff;
+  }
+  .primary-dark:hover  { background-color: #515151; }
+  .primary-dark:active { background-color: #7c7c7c; }
+  .primary-light {
+    background-color: #dadada;
+    color: #111111;
+  }
+  .primary-light:hover  { background-color: #bebebe; }
+  .primary-light:active { background-color: #9c9c9c; }
+  .hidden { display: none; }
+</style>
+
+<div class="panel">
+  <span id="sa-title" class="title">Title</span>
+  <span id="sa-l1" class="line">line 1</span>
+  <span id="sa-l2" class="line">line 2</span>
+  <div class="buttons">
+    <button id="sa-b1" class="btn primary-dark"><span id="sa-b1-label">Fix</span></button>
+    <button id="sa-b2" class="btn primary-light"><span id="sa-b2-label">Skip</span></button>
+  </div>
+</div>
