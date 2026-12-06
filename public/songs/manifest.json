@@ -12,6 +12,26 @@
     "hasArt": true
   },
   {
+    "folder": "ChordDrillGuitar",
+    "title": "Chord drill (guitar)",
+    "artist": "RockyRoad test",
+    "parts": [
+      {
+        "name": "lead",
+        "type": "LeadGuitar",
+        "tuningOffsets": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "hasArt": true
+  },
+  {
     "folder": "ChordDrillUp",
     "title": "Chord drill (octave up)",
     "artist": "RockyRoad test",

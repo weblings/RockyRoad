@@ -92,7 +92,8 @@ export class SetupScreen implements IScreen {
             <div class="pre-screen su-screen">
                 <button class="btn btn-dark pre-back" id="su-back" type="button">${BACK_SVG}<span>Song</span></button>
                 <div class="pre-content">
-                    <div class="su-row"><span class="su-lbl">Input</span><div class="su-in" id="su-input-slot"></div></div>
+                    <div class="su-row"><span class="su-lbl">Input</span><div class="su-in" id="su-input-slot"></div>
+                        <button class="su-info" id="su-info" type="button" aria-label="About mic accuracy" hidden><img src="${BASE}setup-info-icon.svg" alt=""></button></div>
                     <div class="su-slot" id="su-card"></div>
                     <div class="pre-action-row">
                         <button class="btn btn-light btn-lg pre-play-btn" id="su-play" type="button">&#9654; Play</button>
@@ -111,6 +112,7 @@ export class SetupScreen implements IScreen {
 
         container.querySelector('#su-back')!.addEventListener('click', () => this.back());
         container.querySelector('#su-play')!.addEventListener('click', () => this.play());
+        container.querySelector('#su-info')!.addEventListener('click', () => this.openMicInfo());
         this.keyHandler = e => {
             if (e.key !== 'Escape') return;
             if (this.modalOpen) this.closeModal();
@@ -160,6 +162,8 @@ export class SetupScreen implements IScreen {
         this.stopMidi = null;
         this.permission = null;
         this.cardKey = '';
+        const info = this.container?.querySelector<HTMLElement>('#su-info');
+        if (info) info.hidden = !(this.part.type === 'Keys' && this.input === 'mic');
         if (this.input === 'mic') {
             this.stopPoll = pollPermission('microphone', state => this.onPermission(state ?? 'prompt'));
         } else if (this.input === 'midi' && midiSupported()) {
@@ -297,6 +301,20 @@ export class SetupScreen implements IScreen {
         // Skip plays unscored and keeps the saved Input.
         slot.querySelector('#su-skip')!.addEventListener('click', () => this.startSong(false));
         slot.querySelector<HTMLElement>('#su-fix')!.focus();
+    }
+
+    private openMicInfo(): void {
+        const slot = this.container?.querySelector<HTMLElement>('#su-modal-slot');
+        if (!slot) return;
+        this.modalOpen = true;
+        slot.innerHTML = `<div class="su-scrim"><div class="su-modal" role="dialog" aria-modal="true">
+            <span class="su-title">Mic accuracy</span>
+            <span class="su-line">Works best on single notes.<br>Chords are unreliable.</span>
+            <span class="su-line">For better accuracy, connect a MIDI keyboard over USB.</span>
+            <div class="bar"><button class="btn btn-light" id="su-ok" type="button">OK</button></div></div></div>`;
+        const ok = slot.querySelector<HTMLElement>('#su-ok')!;
+        ok.addEventListener('click', () => this.closeModal());
+        ok.focus();
     }
 
     private closeModal(): void {

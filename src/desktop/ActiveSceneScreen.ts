@@ -18,6 +18,8 @@ import { micSource } from "../shared/MicSource";
 import { NoteFramePipeline } from "../shared/NoteFramePipeline";
 import { RunRecorder } from "../shared/FrameRecording";
 import { MonoRunRecorder } from "../shared/MonoRunRecording";
+import { ChordRunRecorder } from "../shared/ChordDebug";
+import { chordEvents, ChordScorer } from "../shared/ChordCheck";
 import { HitDeltaLog } from "../shared/NoteTimeMapper";
 import { HeardKeys } from "../shared/HeardKeys";
 import { PolyphonAdapter } from "../shared/PolyphonAdapter";
@@ -70,6 +72,8 @@ export class ActiveSceneScreen implements IScreen {
     private noteScorer: NoteScorer | null = null;
     private monoRecorder: MonoRunRecorder | null = null;
     private monoDetected: Int8Array | null = null;
+    private chordScorer: ChordScorer | null = null;
+    private chordRecorder: ChordRunRecorder | null = null;
 
     // Keys parts with saved Input Mic are scored from the mic via Polyphon.
     private polyAdapter: PolyphonAdapter | null = null;
@@ -191,6 +195,7 @@ export class ActiveSceneScreen implements IScreen {
             if (this.scene) this.scene.gracePeriodEndTime = this.rollbackFromTime;
             this.songPlayer.seekTo(seconds);
             this.noteScorer?.reset();
+            this.chordScorer?.reset();
             this.monoRecorder?.reset();
             this.resetPolyphon();
         };
@@ -259,13 +264,15 @@ export class ActiveSceneScreen implements IScreen {
     // Stringed instruments only. Called at mount and again after a difficulty rebuild.
     private setupNoteDetection(): void {
         if (!this.hitVisuals || !TUNER_ENABLED || !this.part.tuningOffsets || !this.scene) return;
-        const { notes, notesDetected } = this.scene.detectionState();
+        const { notes, notesDetected, chords } = this.scene.detectionState();
+        const events = chordEvents(notes, chords, this.part.tuningOffsets);
+        this.chordScorer = new ChordScorer(events, notesDetected, () => this.scene?.gracePeriodEndTime ?? null);
         this.noteScorer = new NoteScorer(
             stringedTargets(notes, this.part.tuningOffsets),
             notesDetected,
             () => this.songPlayer?.currentSecond ?? 0,
             () => this.scene?.gracePeriodEndTime ?? null,
-            MONO_SCORER_OPTIONS,
+            { ...MONO_SCORER_OPTIONS, skip: this.chordScorer.owns },
         );
         // A difficulty rebuild starts a fresh run, so close the previous one first.
         if (this.monoRecorder && this.monoDetected) this.monoRecorder.end(this.monoDetected);
@@ -275,6 +282,10 @@ export class ActiveSceneScreen implements IScreen {
             this.monoRecorder = new MonoRunRecorder((event, data) => debugLog('mono-frames', event, data));
             this.monoRecorder.start(notes, this.part.tuningOffsets);
             this.monoDetected = notesDetected;
+        }
+        if (debugOn('chord-frames')) {
+            this.chordRecorder?.end();
+            this.chordRecorder = new ChordRunRecorder(events);
         }
         void micSource.acquire(); // shared, so a rebuild or skipped tuner never re-prompts
     }
@@ -584,6 +595,16 @@ export class ActiveSceneScreen implements IScreen {
                     grace: this.scene?.gracePeriodEndTime ?? null,
                 });
                 this.noteScorer.tick(monoObservations(result, this.songPlayer.currentSecond));
+                if (this.songPlayer.isPlaying) {
+                    this.chordScorer?.tick(
+                        this.songPlayer.currentSecond, this.songPlayer.playbackRate,
+                        () => micSource.current?.recentAudio() ?? null,
+                    );
+                }
+                this.chordRecorder?.tick(
+                    micSource.current, micSource.currentStream?.getAudioTracks()[0]?.label ?? '',
+                    this.songPlayer.currentSecond, this.songPlayer.isPlaying,
+                );
             }
 
             let displayTime: number;
@@ -627,6 +648,8 @@ export class ActiveSceneScreen implements IScreen {
         if (this.monoDetected) this.monoRecorder?.end(this.monoDetected);
         this.monoRecorder = null;
         this.monoDetected = null;
+        this.chordRecorder?.end();
+        this.chordRecorder = null;
         this.stopMidiNotes?.();
         this.stopMidiNotes = null;
         this.midiScoring = null;
@@ -645,6 +668,7 @@ export class ActiveSceneScreen implements IScreen {
         this.speedDropdown = null;
         this.difficultyDropdown = null;
         this.noteScorer    = null;
+        this.chordScorer   = null;
         this.rollbackFromTime = null;
         this.rollbackToTime   = null;
         this.app.activeScene          = null;

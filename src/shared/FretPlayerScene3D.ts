@@ -8,7 +8,7 @@ import { makeColor, lerp as lerpColor } from "./UIColor";
 import { STRING_COLOR_NAMES, STRING_COLOR_OFFSET, stringColor } from "./StringColors";
 import type { UIColor } from "./UIColor";
 import { lerp, clamp } from "./MathUtil";
-import type { SongStructure, SongInstrumentNotes, SongInstrumentPart, SongNote, CentsOffset } from "./SongFormat";
+import type { SongStructure, SongInstrumentNotes, SongInstrumentPart, SongNote, SongChordDefinition, CentsOffset } from "./SongFormat";
 import { ESongNoteTechnique } from "./SongFormat";
 type TechFlag = typeof ESongNoteTechnique[keyof typeof ESongNoteTechnique];
 
@@ -219,8 +219,8 @@ export class FretPlayerScene3D extends ChartScene3D {
 
     // Exposes detection arrays so NoteScorer can write results the scene reads.
     // The Int8Array is shared — writes are immediately visible to draw code.
-    detectionState(): { notes: SongNote[], notesDetected: Int8Array } {
-        return { notes: this.instrumentNotes.Notes, notesDetected: this.notesDetected };
+    detectionState(): { notes: SongNote[], notesDetected: Int8Array, chords: SongChordDefinition[] } {
+        return { notes: this.instrumentNotes.Notes, notesDetected: this.notesDetected, chords: this.instrumentNotes.Chords ?? [] };
     }
 
     // Resets mock detection state — call when seeking or toggling mockDetection.
@@ -470,14 +470,20 @@ export class FretPlayerScene3D extends ChartScene3D {
             const flashColor: UIColor = this.noteScoredHit[i]
                 ? makeColor(1, 1, 1, alpha)
                 : makeColor(1, 0.15, 0.15, alpha);
-            const strOff = this.getStringOffset(notes[i].String);
-            const yMid = this.getStringHeight(strOff);
-            // Open strings have no fret of their own, so flash the edges of their drawn span.
-            const { Fret, HandFret } = notes[i];
-            const low  = Fret === 0 ? this.handSpanLow(HandFret)  : Fret - 1;
-            const high = Fret === 0 ? this.handSpanHigh(HandFret) : Fret;
-            this.drawFretVerticalLine(low,  this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
-            this.drawFretVerticalLine(high, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            const { String: str, Fret, HandFret, ChordID } = notes[i];
+            // A chord stored as one event has no String, so flash each string of its shape.
+            const shape: [number, number][] = str != null
+                ? [[str, Fret]]
+                : (this.getChord(ChordID)?.Frets ?? []).map((f, s): [number, number] => [s, f]);
+            for (const [s, fret] of shape) {
+                if (fret < 0) continue;
+                const yMid = this.getStringHeight(this.getStringOffset(s));
+                // Open strings have no fret of their own, so flash the edges of their drawn span.
+                const low  = fret === 0 ? this.handSpanLow(HandFret)  : fret - 1;
+                const high = fret === 0 ? this.handSpanHigh(HandFret) : fret;
+                this.drawFretVerticalLine(low,  this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+                this.drawFretVerticalLine(high, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            }
         }
 
         // ── 9. Current chord / finger overlays ────────────────────────────────

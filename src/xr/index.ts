@@ -62,6 +62,7 @@ import { micSource } from "../shared/MicSource";
 import { midiSource } from "../shared/MidiSource";
 import { MidiScoring } from "../shared/MidiNoteAdapter";
 import { MicTrackWatch, MonoPlayScoring } from "../shared/MonoPlayScoring";
+import { chordEvents, ChordScorer } from "../shared/ChordCheck";
 import { stringedTargets } from "../shared/MonoNoteAdapter";
 import { MonoRunRecorder } from "../shared/MonoRunRecording";
 import { tunerMinHz } from "../shared/TunerMachine";
@@ -1053,7 +1054,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         if (monoScoring?.scene === scene) return; // same scene after Settings or calibration
         stopMonoScoring();
 
-        const { notes, notesDetected } = scene.detectionState();
+        const { notes, notesDetected, chords } = scene.detectionState();
         const recorder = debugOn('mono-frames')
             ? new MonoRunRecorder((event, data) => debugLog('mono-frames', event, data))
             : null;
@@ -1061,6 +1062,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         const scoring = new MonoPlayScoring({
             targets: stringedTargets(notes, offsets), notesDetected, time: songPlayer,
             grace: () => scene.gracePeriodEndTime,
+            chords: new ChordScorer(chordEvents(notes, chords, offsets), notesDetected, () => scene.gracePeriodEndTime),
             onReset: () => { scene.resetMockDetection(); recorder?.reset(); },
             onTick: (sec, result) => recorder?.tick({ sec, hz: result?.frequency ?? null, grace: scene.gracePeriodEndTime }),
         });
@@ -1092,7 +1094,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
                     debugLog('mono-frames', 'xr-mic-failed', { restarts: watch.restarts });
                 }
                 const det = micSource.current;
-                if (state === 'ok' && det) scoring.tick(() => det.detect());
+                if (state === 'ok' && det) scoring.tick(() => det.detect(), () => det.recentAudio());
             },
             stop: () => recorder?.end(notesDetected),
         };

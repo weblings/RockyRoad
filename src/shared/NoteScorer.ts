@@ -15,6 +15,8 @@ export interface NoteScorerOptions {
     /** With octaveFold, the most octaves away from the target that still counts. */
     maxOctaves: number;
     /** Called for every hit, e.g. to log (observed - target). */
+    /** Indices another scorer owns, never marked here. */
+    skip?: (index: number) => boolean;
     onHit?: (obs: NoteObservation, target: NoteTarget, index: number) => void;
 }
 
@@ -61,7 +63,7 @@ export class NoteScorer {
         for (let i = this.scanPos; i < this.targets.length; i++) {
             const target = this.targets[i];
             if (target.time > t - HIT_WINDOW_SECS) break;
-            if (this.notesDetected[i] === 0) {
+            if (this.notesDetected[i] === 0 && !this.opts.skip?.(i)) {
                 const inGrace = grace !== null && target.time < grace;
                 if (!inGrace) this.notesDetected[i] = -1;
             }
@@ -78,7 +80,7 @@ export class NoteScorer {
         for (let i = this.scanPos; i < this.targets.length; i++) {
             const target = this.targets[i];
             if (target.time > obs.time + HIT_WINDOW_SECS) break;
-            if (this.notesDetected[i] !== 0) continue;
+            if (this.notesDetected[i] !== 0 || this.opts.skip?.(i)) continue;
             if (grace !== null && target.time < grace) continue;
 
             const pitchDist = this.pitchDistance(obs.midi, target.midi);
