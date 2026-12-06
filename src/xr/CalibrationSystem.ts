@@ -506,8 +506,15 @@ export class CalibrationSystem extends createSystem({}) {
         }
     }
 
+    // Key outline on the Keys highway while lining it up with the real piano.
+    private setKeyOutline(on: boolean): void {
+        const scene = this.world.globals.highwayScene as { showKeyOutline?: boolean } | undefined;
+        if (scene && 'showKeyOutline' in scene) scene.showKeyOutline = on;
+    }
+
     private showFineTunePanel(): void {
         this._showPanel();
+        this.setKeyOutline(!this._fullRepositionInProgress);
 
         if (this._fullRepositionInProgress) {
             this._withDoc(doc => {
@@ -555,6 +562,7 @@ export class CalibrationSystem extends createSystem({}) {
                 this.showFineTunePanel();
             });
             reg('cal-done', () => {
+                this.setKeyOutline(false);
                 this.saveCalibration();
                 this._onComplete?.();
                 this._onComplete = null;
@@ -684,6 +692,7 @@ export class CalibrationSystem extends createSystem({}) {
         // Reset explicitly — otherwise update() keeps running prompt_left/prompt_right logic
         // (incl. the hint label chasing the hand) until the next startCalibration() call.
         this.state = 'idle';
+        this.setKeyOutline(false);
         this.hideCalibrationHint();
         (this.world.globals.showLibrary as (() => void) | undefined)?.();
     }

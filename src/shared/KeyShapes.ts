@@ -49,3 +49,19 @@ export function keyRects(note: number, g: KeyGeometry = IMAGE_KEY_GEOMETRY): Key
         { x0: left, x1: right, y0: g.blackLength, y1: 1 },
     ];
 }
+
+export interface KeyPoint { x: number; y: number }
+
+/** Closed outline of a key, walking the edge in order. Same units as keyRects. */
+export function keyOutline(note: number, g: KeyGeometry = IMAGE_KEY_GEOMETRY): KeyPoint[] {
+    const rects = keyRects(note, g);
+    if (rects.length === 1) {
+        const r = rects[0];
+        return [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }];
+    }
+    const [u, l] = rects;
+    return [
+        { x: u.x0, y: 0 }, { x: u.x1, y: 0 }, { x: u.x1, y: u.y1 }, { x: l.x1, y: u.y1 },
+        { x: l.x1, y: l.y1 }, { x: l.x0, y: l.y1 }, { x: l.x0, y: l.y0 }, { x: u.x0, y: l.y0 },
+    ];
+}

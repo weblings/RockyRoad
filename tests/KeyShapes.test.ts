@@ -64,3 +64,15 @@ test('the lowest and highest white keys are not notched for black keys that do n
     const [c8] = keyRects(108);
     assert.equal(c8.x1, 9 * 7 + 1);
 });
+
+test('outlines are closed loops with only axis-aligned edges', async () => {
+    const { keyOutline } = await import('../src/shared/KeyShapes');
+    for (let n = 21; n <= 108; n++) {
+        const pts = keyOutline(n);
+        assert.ok(pts.length === 4 || pts.length === 8, `note ${n}`);
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[(i + 1) % pts.length];
+            assert.ok(a.x === b.x || a.y === b.y, `note ${n} edge ${i}`);
+        }
+    }
+});

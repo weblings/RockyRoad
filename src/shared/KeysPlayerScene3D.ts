@@ -8,7 +8,7 @@ import { getImage } from "./UIImage";
 import type { UIImage } from "./UIImage";
 import type { SongKeyboardNote, SongKeyboardNotes, SongStructure } from "./SongFormat";
 import pianoImageUrl from './assets/piano.png';
-import { IMAGE_KEY_GEOMETRY, isBlackKey, keyRects, type KeyGeometry } from './KeyShapes';
+import { IMAGE_KEY_GEOMETRY, isBlackKey, keyOutline, keyRects, type KeyGeometry } from './KeyShapes';
 
 // Piano key layout — same arrays as C# source.
 // Index = semitone offset from minKey within the octave.
@@ -55,6 +55,8 @@ export class KeysPlayerScene3D extends ChartScene3D {
     private static readonly FLASH_DURATION_MS = 500;
     private static readonly JUDGMENT_ROW_HEIGHT = 2;
     private static readonly OVERLAY_LEAD_S = 0.75;
+    private static readonly OUTLINE_COLOR = makeColor(1, 1, 1, 0.9);
+    private static readonly OUTLINE_WIDTH = 0.5; // scene units, about 1.5 mm at piano scale
     private static readonly PRESSED_COLOR = makeColor(0.5, 0.5, 0.53, 0.4);
 
     /** MIDI notes currently held. Drawn as a grey overlay on top of the hand-colored key overlays. */
@@ -62,6 +64,9 @@ export class KeysPlayerScene3D extends ChartScene3D {
 
     /** Key proportions for the overlays. Desktop matches the piano image, XR sets the real piano's. */
     keyGeometry: KeyGeometry = IMAGE_KEY_GEOMETRY;
+
+    /** Draws every key's outline, for lining the highway up with a real piano during calibration. */
+    showKeyOutline = false;
 
     constructor(
         renderer: THREE.WebGLRenderer,
@@ -255,6 +260,7 @@ export class KeysPlayerScene3D extends ChartScene3D {
         const pixel = getImage("SingleWhitePixel");
         this.drawKeyOverlays(pixel, allNotes);
         this.drawPressedKeys(pixel);
+        if (this.showKeyOutline) this.drawKeyOutlines(pixel);
 
         // Per-column judgment row just above the now-line: white hit, red miss.
         for (let i = Math.max(0, this.startNotePosition - 5); i < allNotes.length; i++) {
@@ -350,12 +356,8 @@ export class KeysPlayerScene3D extends ChartScene3D {
         const { depth, midX, z0 } = frame;
         const black = isBlackKey(note);
         const lift = y + (black ? 0.01 : 0);
-        const toX = (units: number) => {
-            const local = (units - this.keyUnitOrigin()) * 8;
-            return midX + (local - midX) * this.pianoScale + this.pianoOffsetX;
-        };
         for (const r of keyRects(note, this.keyGeometry)) {
-            const xa = toX(r.x0), xb = toX(r.x1);
+            const xa = this.keyX(r.x0, midX), xb = this.keyX(r.x1, midX);
             const za = z0 + r.y0 * depth, zb = z0 + r.y1 * depth;
             this.drawQuad(
                 pixel,
@@ -364,6 +366,40 @@ export class KeysPlayerScene3D extends ChartScene3D {
                 new THREE.Vector3(xb, lift, zb), color,
                 new THREE.Vector3(xb, lift, za), color,
             );
+        }
+    }
+
+    // Scene x for a position in white-key widths from note 0.
+    private keyX(units: number, midX: number): number {
+        const local = (units - this.keyUnitOrigin()) * 8;
+        return midX + (local - midX) * this.pianoScale + this.pianoOffsetX;
+    }
+
+    // Thin outline of every key in range. All edges run along X or Z, so each is one quad.
+    private drawKeyOutlines(pixel: UIImage): void {
+        const frame = this.keyboardFrame();
+        if (!frame) return;
+        const { depth, midX, z0 } = frame;
+        const color = KeysPlayerScene3D.OUTLINE_COLOR;
+        const h = KeysPlayerScene3D.OUTLINE_WIDTH / 2;
+        const y = 0.04;
+        for (let note = this.minKey; note <= this.maxKey; note++) {
+            const pts = keyOutline(note, this.keyGeometry).map(p => ({
+                x: this.keyX(p.x, midX), z: z0 + p.y * depth,
+            }));
+            for (let i = 0; i < pts.length; i++) {
+                const a = pts[i], b = pts[(i + 1) % pts.length];
+                if (a.x === b.x && a.z === b.z) continue;
+                const x0 = Math.min(a.x, b.x) - h, x1 = Math.max(a.x, b.x) + h;
+                const za = Math.min(a.z, b.z) - h, zb = Math.max(a.z, b.z) + h;
+                this.drawQuad(
+                    pixel,
+                    new THREE.Vector3(x0, y, za), color,
+                    new THREE.Vector3(x0, y, zb), color,
+                    new THREE.Vector3(x1, y, zb), color,
+                    new THREE.Vector3(x1, y, za), color,
+                );
+            }
         }
     }
 
