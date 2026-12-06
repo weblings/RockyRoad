@@ -494,6 +494,8 @@
       position: relative;
       background: #1a1a1a; border-radius: 10px;
       overflow: hidden;
+      /* overflow:hidden lets flex shrink the wrap to nothing, so keep its height and let the body scroll. */
+      flex-shrink: 0;
     }
     #tuner-canvas { display: block; }
     [data-layout="large"] .tuner-boxes, [data-layout]:not([data-layout="large"]) #tuner-canvas { display: none; }
