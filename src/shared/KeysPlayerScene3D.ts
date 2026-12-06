@@ -7,6 +7,7 @@ import { getImage } from "./UIImage";
 import type { UIImage } from "./UIImage";
 import type { SongKeyboardNote, SongKeyboardNotes, SongStructure } from "./SongFormat";
 import pianoImageUrl from './assets/piano.png';
+import { isBlackKey, keyRects } from './KeyShapes';
 
 // Piano key layout — same arrays as C# source.
 // Index = semitone offset from minKey within the octave.
@@ -53,7 +54,6 @@ export class KeysPlayerScene3D extends ChartScene3D {
     private static readonly FLASH_DURATION_MS = 500;
     private static readonly JUDGMENT_ROW_HEIGHT = 2;
     private static readonly OVERLAY_LEAD_S = 0.75;
-    private static readonly BLACK_KEY_FRAC = 0.65;
     private static readonly PRESSED_COLOR = makeColor(0.5, 0.5, 0.53, 0.4);
 
     /** MIDI notes currently held. Drawn as a grey overlay on top of the hand-colored key overlays. */
@@ -307,21 +307,8 @@ export class KeysPlayerScene3D extends ChartScene3D {
             if (lead > 0 && held) continue;
             if (lead < 0 && this.currentTime >= note.TimeOffset + note.TimeLength) continue;
             if (note.Note < this.minKey || note.Note > this.maxKey) continue;
-            const isWhite = SCALE_WHITE_BLACK[note.Note % 12] === 0;
             const base = note.Hand === 'left' ? this.leftHandColor : this.rightHandColor;
-            const color = { ...base, a: base.a * 0.55 };
-            const cx = midX + (this.getKeyPosition(note.Note + 0.5) - midX) * this.pianoScale + this.pianoOffsetX;
-            const half = (isWhite ? 3.6 : 2.2) * this.pianoScale;
-            const len = isWhite ? depth : depth * KeysPlayerScene3D.BLACK_KEY_FRAC;
-            // Black keys sit above white ones, so lift them slightly.
-            const y = isWhite ? 0.02 : 0.03;
-            this.drawQuad(
-                pixel,
-                new THREE.Vector3(cx - half, y, z0), color,
-                new THREE.Vector3(cx - half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0), color,
-            );
+            this.drawKeyShape(pixel, note.Note, { ...base, a: base.a * 0.55 }, 0.02, depth, z0, midX);
         }
     }
 
@@ -345,19 +332,36 @@ export class KeysPlayerScene3D extends ChartScene3D {
         const z0 = this.toZ(this.currentTime) + this.pianoOffsetZ;
         for (const key of this.pressedKeys) {
             if (key < this.minKey || key > this.maxKey) continue;
-            const isWhite = SCALE_WHITE_BLACK[key % 12] === 0;
-            const cx = midX + (this.getKeyPosition(key + 0.5) - midX) * this.pianoScale + this.pianoOffsetX;
-            const half = (isWhite ? 3.6 : 2.2) * this.pianoScale;
-            const len = isWhite ? depth : depth * KeysPlayerScene3D.BLACK_KEY_FRAC;
-            const y = isWhite ? 0.025 : 0.035; // just above the hand overlays at 0.02 and 0.03
+            this.drawKeyShape(pixel, key, color, 0.025, depth, z0, midX);
+        }
+    }
+
+    // One key as quads on the piano. Black keys sit slightly above white ones.
+    private drawKeyShape(
+        pixel: UIImage, note: number, color: UIColor, y: number, depth: number, z0: number, midX: number,
+    ): void {
+        const black = isBlackKey(note);
+        const lift = y + (black ? 0.01 : 0);
+        const toX = (units: number) => {
+            const local = (units - this.keyUnitOrigin()) * 8;
+            return midX + (local - midX) * this.pianoScale + this.pianoOffsetX;
+        };
+        for (const r of keyRects(note)) {
+            const xa = toX(r.x0), xb = toX(r.x1);
+            const za = z0 + r.y0 * depth, zb = z0 + r.y1 * depth;
             this.drawQuad(
                 pixel,
-                new THREE.Vector3(cx - half, y, z0), color,
-                new THREE.Vector3(cx - half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0), color,
+                new THREE.Vector3(xa, lift, za), color,
+                new THREE.Vector3(xa, lift, zb), color,
+                new THREE.Vector3(xb, lift, zb), color,
+                new THREE.Vector3(xb, lift, za), color,
             );
         }
+    }
+
+    // Left edge of minKey in white-key widths, the origin getKeyPosition measures from.
+    private keyUnitOrigin(): number {
+        return Math.floor(this.minKey / 12) * 7 + SCALE_OFFSETS[this.minKey % 12];
     }
 
     // Loads and positions a flat piano-image mesh in the scene.

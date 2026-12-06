@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BLACK_KEY_LENGTH, BLACK_KEY_WIDTH, isBlackKey, keyRects } from '../src/shared/KeyShapes';
+
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+
+test('black keys are the five sharps and flats of each octave', () => {
+    const blacks = [...Array(12).keys()].filter(isBlackKey);
+    assert.deepEqual(blacks, [1, 3, 6, 8, 10]);
+});
+
+test('a black key is one rectangle of the black width and length', () => {
+    const [r, ...rest] = keyRects(61);
+    assert.equal(rest.length, 0);
+    near(r.x1 - r.x0, BLACK_KEY_WIDTH);
+    assert.equal(r.y0, 0);
+    assert.equal(r.y1, BLACK_KEY_LENGTH);
+});
+
+test('a white key is full width at the front and notched only on the sides that have a black neighbor', () => {
+    // C has a black neighbor on the right only, E has one on the left only, D on both, B on the left.
+    const upper = (n: number) => keyRects(n)[0];
+    const left = (n: number) => Math.floor(n / 12) * 7 + { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 }[n % 12]!;
+    assert.equal(upper(60).x0, left(60));
+    assert.ok(upper(60).x1 < left(60) + 1);
+    assert.ok(upper(62).x0 > left(62) && upper(62).x1 < left(62) + 1);
+    assert.ok(upper(64).x0 > left(64));
+    assert.equal(upper(64).x1, left(64) + 1);
+    assert.equal(upper(65).x0, left(65));
+    for (const n of [60, 62, 64, 65, 67, 69, 71]) {
+        const [top, front] = keyRects(n);
+        assert.equal(front.x1 - front.x0, 1);
+        assert.equal(front.y0, BLACK_KEY_LENGTH);
+        assert.equal(front.y1, 1);
+        assert.equal(top.y0, 0);
+    }
+});
+
+test('no black key overlaps the upper part of a neighboring white key', () => {
+    for (let n = 21; n < 108; n++) {
+        const a = keyRects(n)[0];
+        const b = keyRects(n + 1)[0];
+        assert.ok(a.x1 <= b.x0 + 1e-9 || b.x1 <= a.x0 + 1e-9 || isBlackKey(n) === isBlackKey(n + 1), `notes ${n} and ${n + 1}`);
+        if (isBlackKey(n) !== isBlackKey(n + 1)) {
+            const [lo, hi] = a.x0 < b.x0 ? [a, b] : [b, a];
+            assert.ok(lo.x1 <= hi.x0 + 1e-9, `notes ${n} and ${n + 1} overlap`);
+        }
+    }
+});
