@@ -140,3 +140,23 @@ test('release discards a pending request', async () => {
     assert.equal(src.current.state, 'unknown');
     assert.equal(f.access.onstatechange, null);
 });
+
+test('held tracks note on and off, clears on unplug and release', async () => {
+    const input = new FakeInput('a', 'Keys');
+    const f = fakeAccess([input]);
+    const src = new MidiSource(fakeHost('granted', async () => f.access).host);
+    await src.refresh();
+    input.send(0x90, 60, 90);
+    input.send(0x90, 64, 90);
+    assert.deepEqual([...src.held].sort(), [60, 64]);
+    input.send(0x80, 60, 0);
+    input.send(0x90, 64, 0);
+    assert.equal(src.held.size, 0);
+    input.send(0x90, 67, 80);
+    f.unplug('a');
+    assert.equal(src.held.size, 0);
+    f.plug(input);
+    input.send(0x90, 72, 80);
+    src.release();
+    assert.equal(src.held.size, 0);
+});

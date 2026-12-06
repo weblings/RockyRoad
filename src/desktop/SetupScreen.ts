@@ -34,7 +34,14 @@ export function hasSetup(part: SongIndexPart): boolean {
 
 /** Song page Play: never asks. A granted mic is opened first so a saved Mic scores right away. */
 export async function songPlayHitVisuals(type: string): Promise<boolean> {
-    if (loadSavedInput(type) !== 'mic') return false;
+    const saved = loadSavedInput(type);
+    if (saved === 'midi') {
+        // Scores once a keyboard is connected, no key press needed on the song page.
+        await midiSource.refresh();
+        const state = midiSource.current.state;
+        return state === 'connected' || state === 'first-note';
+    }
+    if (saved !== 'mic') return false;
     const permission = await permissionState('microphone');
     if (permission === 'granted') await micSource.acquire();
     return songPlay({

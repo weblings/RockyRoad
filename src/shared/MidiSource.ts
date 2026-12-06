@@ -10,6 +10,7 @@ export interface MidiNoteEvent { note: number; velocity: number; channel: number
 export interface MidiHost extends PermissionsHost { requestMIDIAccess?: () => Promise<MIDIAccess> }
 
 const NOTE_ON = 0x90;
+const NOTE_OFF = 0x80;
 
 export class MidiSource {
     private access: MIDIAccess | null = null;
@@ -28,6 +29,9 @@ export class MidiSource {
     constructor(host: MidiHost | undefined = globalThis.navigator) { this.host = host; }
 
     get current(): MidiStatus { return this.status; }
+
+    /** Notes currently down, on any channel and port. Same Set instance for the source's lifetime. */
+    readonly held = new Set<number>();
 
     /** Calls cb on every status change. Returns an unsubscribe. */
     subscribe(cb: (s: MidiStatus) => void): () => void {
@@ -65,6 +69,7 @@ export class MidiSource {
         this.denied = false;
         this.permission = null;
         this.gotNote = false;
+        this.held.clear();
         this.status = { state: 'unknown', ports: [] };
         this.statusSubs.forEach(cb => cb(this.status));
     }
@@ -108,14 +113,17 @@ export class MidiSource {
 
     private scan(): void {
         const inputs = this.inputs();
-        if (inputs.length === 0) this.gotNote = false;
+        if (inputs.length === 0) { this.gotNote = false; this.held.clear(); }
         inputs.forEach(i => { i.onmidimessage = e => this.onMessage(i, e); });
         this.publish();
     }
 
     private onMessage(input: MIDIInput, e: MIDIMessageEvent): void {
         const [status = 0, note = 0, velocity = 0] = e.data ?? [];
-        if ((status & 0xf0) !== NOTE_ON || velocity === 0) return;
+        const kind = status & 0xf0;
+        if (kind === NOTE_OFF || (kind === NOTE_ON && velocity === 0)) { this.held.delete(note); return; }
+        if (kind !== NOTE_ON) return;
+        this.held.add(note);
         const ev: MidiNoteEvent = { note, velocity, channel: (status & 0x0f) + 1, port: input.name ?? '', timeStamp: e.timeStamp };
         if (!this.gotNote) { this.gotNote = true; this.publish(); }
         this.noteSubs.forEach(cb => cb(ev));

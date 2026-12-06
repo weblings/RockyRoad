@@ -54,6 +54,10 @@ export class KeysPlayerScene3D extends ChartScene3D {
     private static readonly JUDGMENT_ROW_HEIGHT = 2;
     private static readonly OVERLAY_LEAD_S = 0.75;
     private static readonly BLACK_KEY_FRAC = 0.65;
+    private static readonly PRESSED_COLOR = makeColor(0.5, 0.5, 0.53, 0.4);
+
+    /** MIDI notes currently held. Drawn as a grey overlay on top of the hand-colored key overlays. */
+    pressedKeys: ReadonlySet<number> = new Set();
 
     constructor(
         renderer: THREE.WebGLRenderer,
@@ -246,6 +250,7 @@ export class KeysPlayerScene3D extends ChartScene3D {
 
         const pixel = getImage("SingleWhitePixel");
         this.drawKeyOverlays(pixel, allNotes);
+        this.drawPressedKeys(pixel);
 
         // Per-column judgment row just above the now-line: white hit, red miss.
         for (let i = Math.max(0, this.startNotePosition - 5); i < allNotes.length; i++) {
@@ -310,6 +315,41 @@ export class KeysPlayerScene3D extends ChartScene3D {
             const len = isWhite ? depth : depth * KeysPlayerScene3D.BLACK_KEY_FRAC;
             // Black keys sit above white ones, so lift them slightly.
             const y = isWhite ? 0.02 : 0.03;
+            this.drawQuad(
+                pixel,
+                new THREE.Vector3(cx - half, y, z0), color,
+                new THREE.Vector3(cx - half, y, z0 + len), color,
+                new THREE.Vector3(cx + half, y, z0 + len), color,
+                new THREE.Vector3(cx + half, y, z0), color,
+            );
+        }
+    }
+
+    // Grey overlay on each held key. Drawn after the hand-colored overlays so both stay readable.
+    // Top-down uses the piano image keys, the angled view has no keys so it marks the now-line column.
+    private drawPressedKeys(pixel: UIImage): void {
+        if (this.pressedKeys.size === 0) return;
+        const color = KeysPlayerScene3D.PRESSED_COLOR;
+        if (!this.topDown) {
+            for (const key of this.pressedKeys) {
+                if (key < this.minKey || key > this.maxKey) continue;
+                this.drawJudgmentSegment(pixel, key, SCALE_WHITE_BLACK[key % 12] === 0 ? 3 : 1.8, color);
+            }
+            return;
+        }
+        if (!this.threeScene || !this.pianoTexture) return;
+        const img = this.pianoTexture.image as HTMLImageElement;
+        const width = (this.highwayEndX - this.highwayStartX) * this.pianoScale;
+        const depth = width * (img.naturalHeight / img.naturalWidth);
+        const midX = (this.highwayStartX + this.highwayEndX) / 2;
+        const z0 = this.toZ(this.currentTime) + this.pianoOffsetZ;
+        for (const key of this.pressedKeys) {
+            if (key < this.minKey || key > this.maxKey) continue;
+            const isWhite = SCALE_WHITE_BLACK[key % 12] === 0;
+            const cx = midX + (this.getKeyPosition(key + 0.5) - midX) * this.pianoScale + this.pianoOffsetX;
+            const half = (isWhite ? 3.6 : 2.2) * this.pianoScale;
+            const len = isWhite ? depth : depth * KeysPlayerScene3D.BLACK_KEY_FRAC;
+            const y = isWhite ? 0.025 : 0.035; // just above the hand overlays at 0.02 and 0.03
             this.drawQuad(
                 pixel,
                 new THREE.Vector3(cx - half, y, z0), color,

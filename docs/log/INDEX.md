@@ -24,7 +24,7 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-01 | Desktop Setup hub mock and short-landscape tuner ([[2026-12-01-desktop-setup-mock]]) | RockyRoad-mie, RockyRoad-wbx (open) |
 | 2026-12-02 | Shared permission helper and 1 s poll ([[2026-12-02-permission-helper]]) | RockyRoad-7wy, RockyRoad-cfr (open) |
 | 2026-12-02 | Settings-switch icon adoption ([[2026-12-02-settings-switch-icon]]) | RockyRoad-cfr.1 |
-| 2026-12-02 | Shared MidiSource ([[2026-12-02-midi-source]]) | RockyRoad-cfr.3, RockyRoad-cfr.5 (open), RockyRoad-n6k.1 (open) |
+| 2026-12-02 | Shared MidiSource ([[2026-12-02-midi-source]]) | RockyRoad-cfr.3, RockyRoad-cfr.5 (open), RockyRoad-n6k.1 |
 | 2026-12-02 | Shared Setup model, copy, headset profile and saved Input ([[2026-12-02-setup-model]]) | RockyRoad-cfr.2, RockyRoad-cfr.4 (open), RockyRoad-cfr.7 (open) |
 | 2026-12-02 | Desktop Setup screen with None and Mic ([[2026-12-02-desktop-setup-screen]]) | RockyRoad-cfr.4, RockyRoad-cfr.5 (open) |
 | 2026-12-02 | Desktop Setup MIDI cards ([[2026-12-02-desktop-midi-cards]]) | RockyRoad-cfr.5 |
@@ -35,3 +35,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-02 | XR tuner modal over Setup ([[2026-12-02-xr-tuner-modal]]) | RockyRoad-cfr.10 (open) |
 | 2026-12-05 | XR Setup modals on a separate scrim and modal panels ([[2026-12-05-xr-setup-modals-scrim]]) | RockyRoad-5mv |
 | 2026-12-06 | Setup button wrench rotated 45 degrees ([[2026-12-06-setup-wrench-rotated]]) | None |
+| 2026-12-06 | MIDI keyboard scoring on desktop Keys ([[2026-12-06-midi-keys-scoring]]) | RockyRoad-n6k.1 |

@@ -422,3 +422,23 @@ Applies-when: moving a flow with detailed failure logs onto a shared owner that 
 `PitchDetector.create` rejected with a named error that the XR tuner logged (`mic-open-failed` with name and message). `MicSource.open` catches and returns null, so the move would have dropped that detail from the headset logs.
 
 **How to apply:** keep the null contract for callers and add a `lastError` getter, then log from it where the old path logged.
+
+---
+
+## A readiness gate written for one input silently disables the next one
+Tags: input, gating, hit-visuals, midi
+Applies-when: adding an input source (MIDI) to a flow whose gate or setup function was written when only one existed (mic)
+
+`songPlayHitVisuals` returned false for any saved Input except Mic, and `setupNoteDetection` only handled stringed parts with a mic. MIDI was received and shown in Setup, but a song never scored it, with no error anywhere.
+
+**How to apply:** when adding an input, grep every gate keyed on the old choice (`!== 'mic'`, `hitVisuals`) and give each an explicit branch for the new input. Verify in the real play screen, not just Setup.
+
+---
+
+## A source that only emits events cannot answer "is it down now"
+Tags: midi, state, midisource
+Applies-when: a renderer needs current state (held keys) from a source that only publishes events (Note On)
+
+`MidiSource` published Note On only, so the highway could not draw held keys. Subscribing in the renderer would duplicate Note Off and unplug handling.
+
+**How to apply:** keep the state in the single owner (`midiSource.held`), cleared on unplug and release, and hand consumers the same Set instance to read each frame.
