@@ -470,3 +470,11 @@ Applies-when: reusing a display or helper that reads a "last value" field on a n
 The mic meter was shared between the tuner and Setup, but read `lastRms`, refreshed only inside `detect()`. The tuner ran detection every frame, so only Setup showed a dead meter, with no error.
 
 **How to apply:** have the reader take its own measurement (`measureRms()`), or check that the new screen runs whatever updates the field.
+
+## A NaN passes a "reject if too far" check
+Tags: nan, comparison, scoring, optional-fields
+Applies-when: computing a distance from chart fields that a data format may omit
+
+Imported charts store a chord as one note with no `String` or `Fret`. Its target pitch became NaN, `distance > tolerance` was false, and any pitch scored a hit. Hand-made test charts listed every string, so it never showed.
+
+**Fix:** treat the stringless shape explicitly (`chordEvents`), and test scoring against a real imported chart's note shape.

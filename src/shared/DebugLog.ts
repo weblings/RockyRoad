@@ -7,7 +7,7 @@ export type DebugFeature = 'tuner' | 'tuner-frames' | 'library' | 'console' | 'm
 // 'tuner-frames' is the per-frame detector stream, kept apart from the lower-volume 'tuner' events.
 // 'polyphon-frames' is the replayable run recording (npm run replay).
 // 'mono-frames' records guitar/bass play ticks for the parity test against the legacy NoteDetector.
-// 'chord-frames' records raw guitar audio on desktop for tools/chord-eval.ts.
+// 'chord-frames' records raw guitar audio during play for tools/chord-eval.ts.
 // 'console' mirrors console output onto an in-scene plane (xr/index.ts), not the PC channel.
 const DEBUG_FEATURES = (new URLSearchParams(location.search).get('debug') ?? import.meta.env.VITE_DEBUG ?? '')
     .split(',').map((s: string) => s.trim()).filter(Boolean);

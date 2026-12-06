@@ -290,10 +290,18 @@ In recorded Mary frames half of all per-pitch runs last one frame (10 ms median)
 
 **Fix:** smooth by duty cycle, lighting a key at 50 percent presence over 100 ms and clearing under 20 percent (`HeardKeys`). Measure run and gap lengths from a `polyphon-frames` log before picking constants.
 
-## A monophonic pitch detector can score single notes, not chords
-Tags: pitch-detection, autocorrelation, scoring, chords
-Applies-when: scoring guitar or bass from the mic, or judging hit rates on a chart with chords
+## A monophonic pitch detector can't score chords, so verify the expected chord instead
+Tags: pitch-detection, scoring, chords, fft
+Applies-when: changing mic chord scoring or judging hit rates on a chart with chords
 
-`PitchDetector` returns one pitch per frame, so a strummed chord matches at most one of its notes per frame and can match none. On a Quest, single notes scored as expected and chords noticeably worse (2026-12-06).
+`PitchDetector` returns one pitch per frame. Naming a chord from audio isn't needed since the chart says which to expect, but "are its notes present" alone passes about half of wrong chords through overtones. Also requiring the chord to explain most of the spectral peak energy is what separates them.
 
-**How to apply:** test mono scoring on single-note lines. Treat weak chord results as a detector limit, not a latency or window bug (RockyRoad-kyq).
+**How to apply:** tune `ChordCheck.ts` on recorded takes (`?debug=chord-frames`, `tools/chord-eval.ts`), including a deliberately wrong take, since correct takes can't show false passes.
+
+## Mic level differs by over 10x between inputs, so set silence cutoffs from recordings
+Tags: mic, rms, noise-gate, gain, usb-audio
+Applies-when: adding or changing a loudness threshold on mic audio
+
+A cutoff set from desktop takes (raw RMS about 0.006) rejected 5 of 12 chords from a USB mic on the headset (about 0.0005) before they were checked. Raw analyser audio also ignores the app's gain slider.
+
+**How to apply:** record on the quietest input first and put the cutoff just above its room noise.

@@ -41,3 +41,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-06 | Guitar and bass mic scoring in XR Play ([[2026-12-06-xr-mono-scoring]]) | RockyRoad-8e9 |
 | 2026-12-06 | Note tails drawn under note visuals ([[2026-12-06-note-tail-order]]) | RockyRoad-msg |
 | 2026-12-06 | Setup mic level meter ([[2026-12-06-setup-mic-meter]]) | RockyRoad-rw0 |
+| 2026-12-06 | Guitar chord scoring from the mic and Keys mic accuracy note ([[2026-12-06-guitar-chord-scoring]]) | RockyRoad-kyq, awi, n6k.5 |

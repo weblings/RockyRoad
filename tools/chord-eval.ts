@@ -72,7 +72,11 @@ function evaluate(file: string, lines: any[], last: boolean): void {
         // Latest sync near the event, so a replay after a rollback wins.
         const s = syncs.filter(y => Math.abs(y.sec - e.time) < 0.5).at(-1);
         if (!s || e.midis.length < 2) continue;
-        const at = Math.round(s.samples + (e.time - s.sec + ONSET_SKIP) * rate);
+        // Song seconds per real second, so slowed playback lines up too.
+        const prev = syncs[syncs.indexOf(s) - 1];
+        const slope = prev && s.samples > prev.samples ? (s.sec - prev.sec) * rate / (s.samples - prev.samples) : 1;
+        const speed = slope > 0.1 && slope < 2.5 ? slope : 1;
+        const at = Math.round(s.samples + ((e.time - s.sec) / speed + ONSET_SKIP) * rate);
         if (at < 0 || at + WINDOW > pcm.length) continue;
         const raw = pcm.slice(at, at + WINDOW);
         const x = raw.map((v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WINDOW - 1))));

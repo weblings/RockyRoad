@@ -30,6 +30,7 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-12-02-xr-setup-panel` | [log/2026-12-02-xr-setup-panel.md](log/2026-12-02-xr-setup-panel.md) | XR Setup panel shell with Input dropdown and None |
 | `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |
 | `2026-12-05-xr-setup-modals-scrim` | [log/2026-12-05-xr-setup-modals-scrim.md](log/2026-12-05-xr-setup-modals-scrim.md) | XR Setup modals on a separate scrim and modal panels |
+| `2026-12-06-guitar-chord-scoring` | [log/2026-12-06-guitar-chord-scoring.md](log/2026-12-06-guitar-chord-scoring.md) | Guitar chord scoring from the mic, and the Keys mic accuracy note |
 | `2026-12-06-keys-key-shapes` | [log/2026-12-06-keys-key-shapes.md](log/2026-12-06-keys-key-shapes.md) | Key-shaped overlays for Keys on desktop and XR |
 | `2026-12-06-keys-mic-scoring` | [log/2026-12-06-keys-mic-scoring.md](log/2026-12-06-keys-mic-scoring.md) | Keys mic scoring with Polyphon on desktop, cut from XR |
 | `2026-12-06-midi-keys-scoring` | [log/2026-12-06-midi-keys-scoring.md](log/2026-12-06-midi-keys-scoring.md) | MIDI keyboard scoring on desktop Keys |

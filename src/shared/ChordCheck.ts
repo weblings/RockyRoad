@@ -11,7 +11,7 @@ export const CHORD_CHECKS = [0.4, 0.52];
 const THRESHOLD = 0.44;
 // Two-pitch shapes (power chords) explain less of a strum, so they get a lower bar.
 const POWER_THRESHOLD = 0.38;
-const MIN_RMS = 0.0005;
+const MIN_RMS = 0.00005;
 const HARMONICS = [0, 12, 19.02, 24];
 const PITCH_TOL = 0.25;
 const FFT_SIZE = 65536;

@@ -63,6 +63,7 @@ import { midiSource } from "../shared/MidiSource";
 import { MidiScoring } from "../shared/MidiNoteAdapter";
 import { MicTrackWatch, MonoPlayScoring } from "../shared/MonoPlayScoring";
 import { chordEvents, ChordScorer } from "../shared/ChordCheck";
+import { ChordRunRecorder } from "../shared/ChordDebug";
 import { stringedTargets } from "../shared/MonoNoteAdapter";
 import { MonoRunRecorder } from "../shared/MonoRunRecording";
 import { tunerMinHz } from "../shared/TunerMachine";
@@ -1059,10 +1060,12 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             ? new MonoRunRecorder((event, data) => debugLog('mono-frames', event, data))
             : null;
         recorder?.start(notes, offsets);
+        const events = chordEvents(notes, chords, offsets);
+        const chordRecorder = debugOn('chord-frames') ? new ChordRunRecorder(events) : null;
         const scoring = new MonoPlayScoring({
             targets: stringedTargets(notes, offsets), notesDetected, time: songPlayer,
             grace: () => scene.gracePeriodEndTime,
-            chords: new ChordScorer(chordEvents(notes, chords, offsets), notesDetected, () => scene.gracePeriodEndTime),
+            chords: new ChordScorer(events, notesDetected, () => scene.gracePeriodEndTime),
             onReset: () => { scene.resetMockDetection(); recorder?.reset(); },
             onTick: (sec, result) => recorder?.tick({ sec, hz: result?.frequency ?? null, grace: scene.gracePeriodEndTime }),
         });
@@ -1086,6 +1089,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
                 const state = watch.check(micSource.currentStream?.getAudioTracks()[0], performance.now());
                 if (state === 'restart') {
                     debugLog('mono-frames', 'xr-restart', { restarts: watch.restarts });
+                    chordRecorder?.end(); // save the take before its detector goes
                     micSource.release();
                     open();
                 } else if (state === 'failed' && !reported) {
@@ -1094,9 +1098,12 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
                     debugLog('mono-frames', 'xr-mic-failed', { restarts: watch.restarts });
                 }
                 const det = micSource.current;
-                if (state === 'ok' && det) scoring.tick(() => det.detect(), () => det.recentAudio());
+                if (state !== 'ok' || !det) return;
+                scoring.tick(() => det.detect(), () => det.recentAudio());
+                const label = micSource.currentStream?.getAudioTracks()[0]?.label ?? '';
+                chordRecorder?.tick(det, label, songPlayer.currentSecond, songPlayer.isPlaying);
             },
-            stop: () => recorder?.end(notesDetected),
+            stop: () => { recorder?.end(notesDetected); chordRecorder?.end(); },
         };
     }
 
