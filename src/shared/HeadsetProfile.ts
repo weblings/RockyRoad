@@ -8,7 +8,7 @@ export interface RequirementsCard {
     footer: string;
 }
 
-/** Behind the one (i) on the requirements card and the headset warning. Fixed layout, see su-modal-steps. */
+/** Behind the one (i) on the requirements card and the headset warning. Fixed layout, see ui/setup-info.uikitml. */
 export interface SetupInfo {
     title: string;
     lines: readonly string[];
@@ -63,7 +63,7 @@ const QUEST_PROFILE: HeadsetProfile = {
     },
     bluetoothReminder: {
         title: 'Bluetooth Audio Reminder',
-        lines: ['The external mic mutes the speakers', 'Pair Bluetooth audio to hear music'],
+        lines: ['External mic mutes headset speaker', 'Pair Bluetooth audio to hear music'],
         button: 'Play',
     },
     autoSelectExternal: true,

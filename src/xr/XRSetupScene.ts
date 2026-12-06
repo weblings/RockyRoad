@@ -3,6 +3,7 @@ import { PanelDocument } from "@iwsdk/core";
 import type { SongIndexPart } from "../shared/SongIndex";
 import { allowedInputs, setupCardState, setupPlay, type InputChoice, type SetupCardState, type SetupInputs } from "../shared/SetupModel";
 import { tunerMinHz } from "../shared/TunerMachine";
+import type { SetupAlert } from "./XRSetupAlertScene";
 import { cardCopy, notReadyCopy, XR_MIC_APP_BLOCKED, type CardCopy } from "../shared/SetupCopy";
 import { loadSavedInput, loadSettings, saveSavedInput, saveSettings } from "../shared/Settings";
 import { headsetProfile } from "../shared/HeadsetProfile";
@@ -43,7 +44,6 @@ const REQUEST_HANG_MS = 500;
 let reminderShown = false;
 let requirementsShown = false;
 
-type Modal = 'notReady' | 'bluetooth';
 
 export interface SetupContext {
     part: SongIndexPart;
@@ -58,6 +58,8 @@ export interface SetupContext {
     onTune: () => void;
     /** Opens the external mic info modal, a separate panel over Setup. */
     onInfo: () => void;
+    /** Shows the Fix or Skip or Bluetooth modal over Setup. Each button closes it, then runs its own action. */
+    onAlert: (alert: SetupAlert) => void;
 }
 
 export class XRSetupScene {
@@ -120,7 +122,6 @@ export class XRSetupScene {
 
         const proceed = (doc: UIKitDocument) => {
             this._doc = doc;
-            this._closeModal(doc);
             this._render(doc, ctx);
         };
         if (this._doc) { proceed(this._doc); return; }
@@ -137,14 +138,6 @@ export class XRSetupScene {
     hide(): void {
         this._active = false;
         this._stopInput();
-    }
-
-    // The tuner modal sits over this panel with its own dim panel. Only closes any Fix or Skip modal here.
-    closeModals(): void {
-        const doc = this._doc;
-        if (!doc) return;
-        for (const id of ['su-modal-notready', 'su-modal-bt']) this._setDisplay(doc, id, false);
-        this._setDisplay(doc, 'su-scrim', false);
     }
 
     // Runs every frame while the panel is shown. Paints the meter and keeps the card in step.
@@ -357,7 +350,7 @@ export class XRSetupScene {
         this._setClick(doc, 'su-back', ctx.onBack);
         this._setDisplay(doc, 'su-recal', ctx.hasSavedCal);
         this._setClick(doc, 'su-recal', ctx.onReposition);
-        this._setClick(doc, 'su-play', () => this._play(doc, ctx));
+        this._setClick(doc, 'su-play', () => this._play(ctx));
         this._wireInputDropdown(doc, ctx.part.type);
         this._renderCard(doc, ctx);
     }
@@ -542,49 +535,40 @@ export class XRSetupScene {
 
     // ── Play and modals ─────────────────────────────────────────────────────
 
-    private _play(doc: UIKitDocument, ctx: SetupContext): void {
+    private _play(ctx: SetupContext): void {
         const res = setupPlay(this._inputs());
         // A site-allowed mic that the headset blocks is as unready as a denied one.
-        if (this._input === 'mic' && this._appBlocked) { this._openModal(doc, ctx, 'notReady', 'Mic'); return; }
-        if (res.action === 'fixOrSkip') { this._openModal(doc, ctx, 'notReady', res.name); return; }
-        this._start(doc, ctx);
+        if (this._input === 'mic' && this._appBlocked) { this._openNotReady(ctx, 'Mic'); return; }
+        if (res.action === 'fixOrSkip') { this._openNotReady(ctx, res.name); return; }
+        this._start(ctx);
     }
 
     // An external mic mutes the speakers, so remind once per page session before starting.
-    private _start(doc: UIKitDocument, ctx: SetupContext): void {
+    private _start(ctx: SetupContext): void {
         const active = this._devices.find(d => d.id === this._deviceId);
         const external = this._input === 'mic' && !!micSource.current && !!active && !isBuiltInRoute(active.label, this._profile);
         if (this._profile.bluetoothReminder && external && !reminderShown) {
             reminderShown = true;
-            this._openModal(doc, ctx, 'bluetooth');
+            this._openBluetooth(ctx);
             return;
         }
         ctx.onPlay();
     }
 
-    // Fix returns to the card, Skip plays unscored and keeps the saved Input.
-    private _openModal(doc: UIKitDocument, ctx: SetupContext, modal: Modal, name: 'Mic' | 'MIDI' = 'Mic'): void {
-        this._setDisplay(doc, 'su-modal-notready', modal === 'notReady');
-        this._setDisplay(doc, 'su-modal-bt', modal === 'bluetooth');
-        if (modal === 'notReady') {
-            const copy = notReadyCopy(name);
-            doc.getElementById('su-modal-title')?.setProperties({ text: this._ascii(copy.title) });
-            doc.getElementById('su-modal-line')?.setProperties({ text: copy.line });
-            this._setClick(doc, 'su-fix', () => this._closeModal(doc));
-            this._setClick(doc, 'su-skip', () => { this._closeModal(doc); ctx.onPlay(); });
-        } else {
-            const b = this._profile.bluetoothReminder;
-            doc.getElementById('su-bt-title')?.setProperties({ text: b?.title ?? '' });
-            doc.getElementById('su-bt-l1')?.setProperties({ text: b?.lines[0] ?? '' });
-            doc.getElementById('su-bt-l2')?.setProperties({ text: b?.lines[1] ?? '' });
-            doc.getElementById('su-bt-play-label')?.setProperties({ text: b?.button ?? 'Play' });
-            this._setClick(doc, 'su-bt-play', () => { this._closeModal(doc); ctx.onPlay(); });
-        }
-        this._setDisplay(doc, 'su-scrim', true);
+    // Fix returns to the card (the modal just closes), Skip plays unscored and keeps the saved Input.
+    private _openNotReady(ctx: SetupContext, name: 'Mic' | 'MIDI'): void {
+        const copy = notReadyCopy(name);
+        ctx.onAlert({
+            title: copy.title,
+            lines: [copy.line],
+            buttons: [{ label: 'Fix', onClick: () => {} }, { label: 'Skip', onClick: ctx.onPlay }],
+        });
     }
 
-    private _closeModal(doc: UIKitDocument): void {
-        this._setDisplay(doc, 'su-scrim', false);
+    private _openBluetooth(ctx: SetupContext): void {
+        const b = this._profile.bluetoothReminder;
+        if (!b) { ctx.onPlay(); return; }
+        ctx.onAlert({ title: b.title, lines: b.lines, buttons: [{ label: b.button, onClick: ctx.onPlay }] });
     }
 
     // ASCII apostrophe, since the glyph atlas doesn't cover the typographic one.

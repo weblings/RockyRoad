@@ -12,7 +12,7 @@ Part of epic RockyRoad-cfr ([[keyboard-midi-xr-flow]]). Builds on [[2026-12-02-x
 - Done uses new `public/tuner-check-dark.svg`. The Fix or Skip modal was already built in RockyRoad-cfr.8.
 - The scrim is opaque, so Setup is hidden rather than dimmed behind the modal. A translucent one z-fights.
 - The dev raw-audio capture (`tuner0` uploads) lived in the tuner's mic stage and was dropped with it. Re-add it on Setup's mic if needed.
-- Dimming Setup instead of hiding it is follow-up RockyRoad-5mv. Same-panel attempts failed, see the section below.
+- Dimming Setup instead of hiding it was follow-up RockyRoad-5mv. Same-panel attempts failed, see the section below. A separate scrim panel later worked, see [[2026-12-05-xr-setup-modals-scrim]].
 
 ## Dimming Setup behind the modal (RockyRoad-5mv, tried and reverted)
 

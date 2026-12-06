@@ -33,3 +33,4 @@ history. This log starts on migration day (2026-10-08).
 | 2026-12-02 | XR Setup Mic and Quest cards ([[2026-12-02-xr-setup-mic]]) | RockyRoad-cfr.8 (open) |
 | 2026-12-02 | XR Setup MIDI cards and checklist ([[2026-12-02-xr-setup-midi]]) | RockyRoad-cfr.9 (open) |
 | 2026-12-02 | XR tuner modal over Setup ([[2026-12-02-xr-tuner-modal]]) | RockyRoad-cfr.10 (open) |
+| 2026-12-05 | XR Setup modals on a separate scrim and modal panels ([[2026-12-05-xr-setup-modals-scrim]]) | RockyRoad-5mv |

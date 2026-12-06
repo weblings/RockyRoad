@@ -50,6 +50,7 @@ import { debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
 import { XRSetupInfoScene } from "./XRSetupInfoScene";
+import { XRSetupAlertScene, type SetupAlert } from "./XRSetupAlertScene";
 import { headsetProfile } from "../shared/HeadsetProfile";
 import { XRSetupScene, type SetupContext } from "./XRSetupScene";
 import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
@@ -829,6 +830,33 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     }
     setInfoPanelInteractive(false);
     orderPanel(infoPanelEntity, 2);
+
+    // Fix or Skip and Bluetooth reminder modal over Setup, same slot as the info modal.
+    const alertPanelObj = new Group();
+    alertPanelObj.position.set(0, 0.169, 0.015);
+    alertPanelObj.visible = false;
+    const alertPanelEntity = world.createTransformEntity(alertPanelObj, {
+        parent: grabBarEntity,
+        persistent: true,
+    });
+    alertPanelEntity.addComponent(PanelUI, {
+        config: `${import.meta.env.BASE_URL}ui/setup-alert.json`,
+        maxWidth: 0.32,
+        maxHeight: 0.3,
+    });
+
+    function setAlertPanelInteractive(enabled: boolean): void {
+        if (enabled) {
+            if (!alertPanelEntity.hasComponent(RayInteractable)) alertPanelEntity.addComponent(RayInteractable);
+        } else if (alertPanelEntity.hasComponent(RayInteractable)) {
+            alertPanelEntity.removeComponent(RayInteractable);
+        }
+        const doc = alertPanelEntity.getValue(PanelDocument, 'document') as
+            { rootElement: { setProperties: (p: Record<string, unknown>) => void } } | null;
+        doc?.rootElement.setProperties({ pointerEvents: enabled ? 'auto' : 'none' });
+    }
+    setAlertPanelInteractive(false);
+    orderPanel(alertPanelEntity, 2);
     orderPanel(setupScrimEntity, 1);
 
     // Tuner uikit panel — same slot/pattern as the panels above, fixed 0.4m x 0.3m.
@@ -1003,10 +1031,32 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         void session?.end();
     }
 
+    // Closes whichever Setup modal is open and drops the dim. Setup's own input is restored by the caller.
     function hideSetupInfo(): void {
         infoPanelObj.visible = false;
         setInfoPanelInteractive(false);
+        alertPanelObj.visible = false;
+        setAlertPanelInteractive(false);
         setupScrimObj.visible = false;
+    }
+
+    // Dims Setup and shows the Fix or Skip or Bluetooth modal. Each button closes it first, then acts.
+    function showSetupAlert(alert: SetupAlert): void {
+        setSetupPanelInteractive(false);
+        setupScrimObj.visible = true;
+        alertPanelObj.visible = true;
+        setAlertPanelInteractive(true);
+        setupAlertScene.show(alertPanelEntity, {
+            ...alert,
+            buttons: alert.buttons.map(b => ({
+                label: b.label,
+                onClick: () => {
+                    hideSetupInfo();
+                    setSetupPanelInteractive(true);
+                    b.onClick();
+                },
+            })),
+        });
     }
 
     // Dims Setup and shows the info modal. OK returns to Setup.
@@ -1030,7 +1080,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setSetupPanelInteractive(false);
     }
 
-    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo'>): void {
+    function showSetup(sourced: SourcedEntry, ctx: Omit<SetupContext, 'onBack' | 'onExitVR' | 'onTune' | 'onInfo' | 'onAlert'>): void {
         preScenePanelObj.visible = false;
         setPreScenePanelInteractive(false);
         setupPanelObj.visible = true;
@@ -1041,6 +1091,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             onExitVR: exitVRFor,
             onTune: () => showTuner(ctx.part.tuningOffsets ?? []),
             onInfo: showSetupInfo,
+            onAlert: showSetupAlert,
         });
     }
 
@@ -1053,7 +1104,6 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
 
     // The tuner is a modal over Setup. Setup stays up with its mic open and goes inert behind it.
     function showTuner(tuningOffsets: number[]): void {
-        setup.closeModals();
         setSetupPanelInteractive(false);
         setupScrimObj.visible = true;
         tunerPanelObj.visible = true;
@@ -1481,6 +1531,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     const setup         = new XRSetupScene();
     const tuner         = new XRTunerScene();
     const setupInfo     = new XRSetupInfoScene();
+    const setupAlertScene = new XRSetupAlertScene();
     const activeScene   = new XRActiveScene();
     const settingsScene = new XRSettingsScene();
 

@@ -26,7 +26,10 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-12-02-setup-model` | [log/2026-12-02-setup-model.md](log/2026-12-02-setup-model.md) | Shared Setup model, copy, headset profile and saved Input |
 | `2026-12-02-xr-mic-extraction` | [log/2026-12-02-xr-mic-extraction.md](log/2026-12-02-xr-mic-extraction.md) | XR mic extraction onto the shared policy and MicSource |
 | `2026-12-02-xr-setup-mic` | [log/2026-12-02-xr-setup-mic.md](log/2026-12-02-xr-setup-mic.md) | XR Setup Mic card, permission cards and Quest-only cards |
+| `2026-12-02-xr-setup-midi` | [log/2026-12-02-xr-setup-midi.md](log/2026-12-02-xr-setup-midi.md) | XR Setup MIDI cards and checklist |
 | `2026-12-02-xr-setup-panel` | [log/2026-12-02-xr-setup-panel.md](log/2026-12-02-xr-setup-panel.md) | XR Setup panel shell with Input dropdown and None |
+| `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |
+| `2026-12-05-xr-setup-modals-scrim` | [log/2026-12-05-xr-setup-modals-scrim.md](log/2026-12-05-xr-setup-modals-scrim.md) | XR Setup modals on a separate scrim and modal panels |
 | `aurora-docs-migration` | [archive/AuroraDocsMigrationPlan.md](archive/AuroraDocsMigrationPlan.md) | Migrate docs infra to Aurora's system (+ beads, AGENTS.md) |
 | `camera3d-conversion` | [archive/Camera3D.md](archive/Camera3D.md) | Camera3D.cs — Conversion Analysis |
 | `chart-player-game-conversion` | [archive/ChartPlayerGame.md](archive/ChartPlayerGame.md) | ChartPlayerGame.cs — Conversion Analysis |
@@ -60,5 +63,3 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `tuner-v2` | [archive/TunerV2.md](archive/TunerV2.md) | Tuner screen — v0 vs v2 visual alignment |
 | `webxr-iwsdk-plan` | [archive/WebXR_IWSDK.md](archive/WebXR_IWSDK.md) | WebXR / IWSDK Plan |
 | `xrproto-ui-flow-plan` | [archive/XRProtoUIFlowPlan.md](archive/XRProtoUIFlowPlan.md) | XRProto UI Flow Plan |
-| `2026-12-02-xr-setup-midi` | [log/2026-12-02-xr-setup-midi.md](log/2026-12-02-xr-setup-midi.md) | XR Setup MIDI cards and checklist |
-| `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |
