@@ -200,3 +200,23 @@ transform be the one to reveal it (`CalibrationSystem`'s `setGuitarBarVisible(tr
 correctly sequenced after placement in every calibration path). The one caller that doesn't go
 through calibration (`onDifficultyChange`, mid-play) re-shows the bar itself right after rebuilding,
 since its transform is already known-valid by that point.
+
+---
+
+## Keep the XR highway origin on the calibrated key, not the visible range
+Tags: xr, calibration, keys, origin
+Applies-when: a setting or chart changes which keys a highway shows while calibration assumed a fixed first key
+
+`KeysPlayerScene3D.getKeyPosition` measured x from `minKey`, and calibration places the anchor assuming A0 is at x=0. With "full keyboard" off, `minKey` became the chart's lowest note and every note shifted along the real piano.
+
+**Fix:** in XR the origin key is pinned to A0 (`originKey()`), so narrowing the range only changes which keys draw. Desktop still measures from `minKey`.
+
+---
+
+## Take calibration scale from the user's two touch points
+Tags: xr, calibration, scale, keys
+Applies-when: calibrating a virtual layout to a physical instrument with a fixed size constant
+
+`PIANO_SCALE_88` fixed a white key at about 23.3 mm. A real 88-key piano here has 20 mm keys, so the layout matched at the center and drifted toward the ends.
+
+**Fix:** divide the horizontal distance between the A0 and C8 touches by their 408 scene units, falling back to the standard scale outside plus or minus 30 percent.

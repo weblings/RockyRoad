@@ -30,6 +30,7 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-12-02-xr-setup-panel` | [log/2026-12-02-xr-setup-panel.md](log/2026-12-02-xr-setup-panel.md) | XR Setup panel shell with Input dropdown and None |
 | `2026-12-02-xr-tuner-modal` | [log/2026-12-02-xr-tuner-modal.md](log/2026-12-02-xr-tuner-modal.md) | XR tuner as a modal over Setup |
 | `2026-12-05-xr-setup-modals-scrim` | [log/2026-12-05-xr-setup-modals-scrim.md](log/2026-12-05-xr-setup-modals-scrim.md) | XR Setup modals on a separate scrim and modal panels |
+| `2026-12-06-keys-key-shapes` | [log/2026-12-06-keys-key-shapes.md](log/2026-12-06-keys-key-shapes.md) | Key-shaped overlays for Keys on desktop and XR |
 | `2026-12-06-midi-keys-scoring` | [log/2026-12-06-midi-keys-scoring.md](log/2026-12-06-midi-keys-scoring.md) | MIDI keyboard scoring on desktop Keys |
 | `2026-12-06-setup-wrench-rotated` | [log/2026-12-06-setup-wrench-rotated.md](log/2026-12-06-setup-wrench-rotated.md) | Setup button wrench rotated 45 degrees |
 | `aurora-docs-migration` | [archive/AuroraDocsMigrationPlan.md](archive/AuroraDocsMigrationPlan.md) | Migrate docs infra to Aurora's system (+ beads, AGENTS.md) |
