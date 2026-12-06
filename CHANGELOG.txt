@@ -1,3 +1,14 @@
+v0.3.2:
+- Keys - Input options added: MIDI (very reliable) on XR and Desktop, Mic (decent at single keys, not really chords) added for Desktop (it's XR tests didn't work well enough to ship)
+- Setup - New screen from Song where user can configure input type (None, Mic, MIDI), tune guitar, or Reposition in XR
+- Guitar - Desktop - Tuner no longer automatically opens after Song. User must go to Setup and select Mic to access Tuner if desired.
+- Keys - Keys that should be pressed for incoming notes are now highlighted the note's color, detected pressed keys are highlighted a grey
+- Keys - XR - Keyboard outline is shown during repositioning (Larger UX overhaul for repositoning will come in later version)
+- Guitar - XR - Hit / miss visuals now active when an Input is selected (matching prior Desktop behavior)
+- Keys - Hit / miss visuals are active when an Input is selected
+- Some additional fixes
+
+
 v0.3.1:
 - Dev - Dependency security updates (MCP SDK 1.32, sharp 0.35.5 and npm audit fixes), a fresh npm install now reports 0 vulnerabilities
 
