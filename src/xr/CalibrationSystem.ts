@@ -331,7 +331,10 @@ export class CalibrationSystem extends createSystem({}) {
             .addVectors(this.leftPoint, this.rightPoint)
             .multiplyScalar(0.5);
 
-        const scale = PIANO_SCALE_88;
+        // Scale follows the two touches so any 88-key piano fits. Out-of-range falls back to standard.
+        const span = new THREE.Vector3().subVectors(this.rightPoint, this.leftPoint).setY(0).length();
+        const measured = span / HIGHWAY_CENTER_TO_CENTER_UNITS;
+        const scale = measured > PIANO_SCALE_88 * 0.7 && measured < PIANO_SCALE_88 * 1.3 ? measured : PIANO_SCALE_88;
 
         const worldUp = new THREE.Vector3(0, 1, 0);
 

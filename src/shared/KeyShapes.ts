@@ -4,8 +4,14 @@
 
 export interface KeyRect { x0: number; x1: number; y0: number; y1: number }
 
-export const BLACK_KEY_WIDTH = 0.585;
-export const BLACK_KEY_LENGTH = 0.656;
+/** Key proportions. Black width is in white-key widths, black length is a fraction of the white key, white length is in white-key widths. */
+export interface KeyGeometry { blackWidth: number; blackLength: number; whiteLength: number }
+
+/** Matches the desktop piano image. */
+export const IMAGE_KEY_GEOMETRY: KeyGeometry = { blackWidth: 0.585, blackLength: 0.656, whiteLength: 52 * 96 / 800 };
+
+/** Measured on the owner's 88-key piano: white 2 x 10 cm, black 1.5 x 5 cm. */
+export const MEASURED_KEY_GEOMETRY: KeyGeometry = { blackWidth: 0.75, blackLength: 0.5, whiteLength: 5 };
 
 // Black key center minus its nominal white-key boundary, measured from the piano image.
 const BLACK_OFFSET: Record<number, number> = { 1: -0.075, 3: 0.127, 6: -0.113, 8: 0.024, 10: 0.18 };
@@ -24,17 +30,18 @@ function blackCenter(note: number): number {
 }
 
 /** A black key is one rectangle. A white key is a narrow upper part between its black neighbors plus a full-width lower part. */
-export function keyRects(note: number): KeyRect[] {
+export function keyRects(note: number, g: KeyGeometry = IMAGE_KEY_GEOMETRY): KeyRect[] {
+    const half = g.blackWidth / 2;
     if (isBlackKey(note)) {
         const c = blackCenter(note);
-        return [{ x0: c - BLACK_KEY_WIDTH / 2, x1: c + BLACK_KEY_WIDTH / 2, y0: 0, y1: BLACK_KEY_LENGTH }];
+        return [{ x0: c - half, x1: c + half, y0: 0, y1: g.blackLength }];
     }
     const left = Math.floor(note / 12) * 7 + WHITE_LEFT[note % 12];
     const right = left + 1;
-    const upper0 = isBlackKey(note - 1) ? blackCenter(note - 1) + BLACK_KEY_WIDTH / 2 : left;
-    const upper1 = isBlackKey(note + 1) ? blackCenter(note + 1) - BLACK_KEY_WIDTH / 2 : right;
+    const upper0 = isBlackKey(note - 1) ? blackCenter(note - 1) + half : left;
+    const upper1 = isBlackKey(note + 1) ? blackCenter(note + 1) - half : right;
     return [
-        { x0: upper0, x1: upper1, y0: 0, y1: BLACK_KEY_LENGTH },
-        { x0: left, x1: right, y0: BLACK_KEY_LENGTH, y1: 1 },
+        { x0: upper0, x1: upper1, y0: 0, y1: g.blackLength },
+        { x0: left, x1: right, y0: g.blackLength, y1: 1 },
     ];
 }

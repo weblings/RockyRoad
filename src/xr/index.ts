@@ -39,6 +39,7 @@ Scene3D.xrMode = true;
 
 import { loadManifest } from "../shared/UIImage";
 import { KeysPlayerScene3D } from "../shared/KeysPlayerScene3D";
+import { MEASURED_KEY_GEOMETRY } from "../shared/KeyShapes";
 import { FretPlayerScene3D } from "../shared/FretPlayerScene3D";
 import { resolveNotesForDifficulty } from "../shared/DifficultyResolve";
 import { SongPlayer } from "../shared/SongPlayer";
@@ -56,7 +57,8 @@ import { XRSetupScene, type SetupContext } from "./XRSetupScene";
 import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermission";
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
-import { loadSettings, type Settings } from "../shared/Settings";
+import { loadSavedInput, loadSettings, type Settings } from "../shared/Settings";
+import { midiSource } from "../shared/MidiSource";
 import { fromHex } from "../shared/UIColor";
 import type {
     SongStructure, SongKeyboardNotes, SongInstrumentNotes, SongSection, SongInfo,
@@ -1258,6 +1260,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
             scene.minKey = saved.fullKeyboard ? 21 : noteMin;
             scene.maxKey = saved.fullKeyboard ? 108 : noteMax;
             scene.syncHighwayBounds();
+            scene.keyGeometry = MEASURED_KEY_GEOMETRY;
             scene.rightHandColor = fromHex(saved.keysRightHandColor);
             scene.leftHandColor  = fromHex(saved.keysLeftHandColor);
 
@@ -1342,6 +1345,15 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         );
     }
 
+    // Setup releases MIDI when it hides, so reopen it for held keys. refresh() never prompts.
+    function showHeldKeys(): void {
+        const scene = world.globals.highwayScene;
+        if (!(scene instanceof KeysPlayerScene3D)) return;
+        const midi = loadSavedInput('Keys') === 'midi';
+        scene.pressedKeys = midi ? midiSource.held : new Set();
+        if (midi) void midiSource.refresh();
+    }
+
     function showActiveScene(
         entry: SourcedEntry,
         songPlayer: SongPlayer,
@@ -1371,6 +1383,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         setPreScenePanelInteractive(false);
         hideTuner();
         hideSetup();
+        showHeldKeys();
         calibrationPanelObj.visible = false;
         setCalibrationPanelInteractive(false);
         playPanelObj.visible     = true;

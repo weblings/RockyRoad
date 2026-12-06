@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLACK_KEY_LENGTH, BLACK_KEY_WIDTH, isBlackKey, keyRects } from '../src/shared/KeyShapes';
+import { IMAGE_KEY_GEOMETRY, MEASURED_KEY_GEOMETRY, isBlackKey, keyRects } from '../src/shared/KeyShapes';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
 
@@ -12,9 +12,9 @@ test('black keys are the five sharps and flats of each octave', () => {
 test('a black key is one rectangle of the black width and length', () => {
     const [r, ...rest] = keyRects(61);
     assert.equal(rest.length, 0);
-    near(r.x1 - r.x0, BLACK_KEY_WIDTH);
+    near(r.x1 - r.x0, IMAGE_KEY_GEOMETRY.blackWidth);
     assert.equal(r.y0, 0);
-    assert.equal(r.y1, BLACK_KEY_LENGTH);
+    assert.equal(r.y1, IMAGE_KEY_GEOMETRY.blackLength);
 });
 
 test('a white key is full width at the front and notched only on the sides that have a black neighbor', () => {
@@ -30,7 +30,7 @@ test('a white key is full width at the front and notched only on the sides that 
     for (const n of [60, 62, 64, 65, 67, 69, 71]) {
         const [top, front] = keyRects(n);
         assert.equal(front.x1 - front.x0, 1);
-        assert.equal(front.y0, BLACK_KEY_LENGTH);
+        assert.equal(front.y0, IMAGE_KEY_GEOMETRY.blackLength);
         assert.equal(front.y1, 1);
         assert.equal(top.y0, 0);
     }
@@ -46,4 +46,13 @@ test('no black key overlaps the upper part of a neighboring white key', () => {
             assert.ok(lo.x1 <= hi.x0 + 1e-9, `notes ${n} and ${n + 1} overlap`);
         }
     }
+});
+
+test('a geometry changes black key size and where the white key steps in', () => {
+    const [black] = keyRects(61, MEASURED_KEY_GEOMETRY);
+    near(black.x1 - black.x0, 0.75);
+    assert.equal(black.y1, 0.5);
+    const [upper, front] = keyRects(60, MEASURED_KEY_GEOMETRY);
+    assert.equal(upper.y1, 0.5);
+    assert.equal(front.y0, 0.5);
 });
