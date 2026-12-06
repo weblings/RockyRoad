@@ -95,6 +95,12 @@ export class PitchDetector {
         this.gainNode.gain.value = value;
     }
 
+    // Level only, for meters on screens that don't run pitch detection.
+    measureRms(): number {
+        this.analyser.getFloatTimeDomainData(this.buf);
+        return (this.lastRms = computeRms(this.buf));
+    }
+
     detect(): PitchResult | null {
         this.analyser.getFloatTimeDomainData(this.buf);
         const result = autocorrelate(this.buf, this.ctx.sampleRate, this.minRms, this.minHz);

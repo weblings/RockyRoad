@@ -462,3 +462,11 @@ Applies-when: reusing a tuned filter or gate on a different microphone, device o
 The harmonic ghost filter was tuned on desktop frames, where octave-up readings were extras. On the Quest mic the detector reported the octave above the chart almost exclusively, so the filter hid every reading and no key lit.
 
 **How to apply:** record a short run on each platform (`debug=polyphon`) and look at which pitches arrive before porting a filter. Treat "no output" after a port as a possible over-filter, not only a dead input.
+
+## A cached reading that another call refreshes is stale for every consumer that skips that call
+Tags: state, side-effects, meter, mic
+Applies-when: reusing a display or helper that reads a "last value" field on a new screen
+
+The mic meter was shared between the tuner and Setup, but read `lastRms`, refreshed only inside `detect()`. The tuner ran detection every frame, so only Setup showed a dead meter, with no error.
+
+**How to apply:** have the reader take its own measurement (`measureRms()`), or check that the new screen runs whatever updates the field.

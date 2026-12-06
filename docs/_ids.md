@@ -34,6 +34,7 @@ every run. Human lookup for `[[id]]` citations elsewhere in `docs/`.
 | `2026-12-06-keys-mic-scoring` | [log/2026-12-06-keys-mic-scoring.md](log/2026-12-06-keys-mic-scoring.md) | Keys mic scoring with Polyphon on desktop, cut from XR |
 | `2026-12-06-midi-keys-scoring` | [log/2026-12-06-midi-keys-scoring.md](log/2026-12-06-midi-keys-scoring.md) | MIDI keyboard scoring on desktop Keys |
 | `2026-12-06-note-tail-order` | [log/2026-12-06-note-tail-order.md](log/2026-12-06-note-tail-order.md) | Note tails drawn under note visuals |
+| `2026-12-06-setup-mic-meter` | [log/2026-12-06-setup-mic-meter.md](log/2026-12-06-setup-mic-meter.md) | Setup mic level meter |
 | `2026-12-06-setup-wrench-rotated` | [log/2026-12-06-setup-wrench-rotated.md](log/2026-12-06-setup-wrench-rotated.md) | Setup button wrench rotated 45 degrees |
 | `2026-12-06-xr-mono-scoring` | [log/2026-12-06-xr-mono-scoring.md](log/2026-12-06-xr-mono-scoring.md) | Guitar and bass mic scoring in XR Play |
 | `aurora-docs-migration` | [archive/AuroraDocsMigrationPlan.md](archive/AuroraDocsMigrationPlan.md) | Migrate docs infra to Aurora's system (+ beads, AGENTS.md) |

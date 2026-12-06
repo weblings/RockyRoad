@@ -147,7 +147,7 @@ export class XRSetupScene {
     tick(): void {
         const doc = this._doc;
         if (!this._active || !doc) return;
-        const rms = micSource.current?.lastRms ?? 0;
+        const rms = micSource.current?.measureRms() ?? 0;
         const pct = Math.round(Math.min(rms * METER_SCALE, 1) * 50) * 2;
         this._setLive(doc, 'su-meter-fill', {
             height: `${pct}%`,
