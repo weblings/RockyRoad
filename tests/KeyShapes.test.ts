@@ -56,3 +56,11 @@ test('a geometry changes black key size and where the white key steps in', () =>
     assert.equal(upper.y1, 0.5);
     assert.equal(front.y0, 0.5);
 });
+
+test('the lowest and highest white keys are not notched for black keys that do not exist', () => {
+    // A0 has no G#0 and C8 has no C#8.
+    const [a0] = keyRects(21);
+    assert.equal(a0.x0, 7 + 5);
+    const [c8] = keyRects(108);
+    assert.equal(c8.x1, 9 * 7 + 1);
+});

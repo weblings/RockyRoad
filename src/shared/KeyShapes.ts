@@ -30,6 +30,10 @@ function blackCenter(note: number): number {
 }
 
 /** A black key is one rectangle. A white key is a narrow upper part between its black neighbors plus a full-width lower part. */
+// The 88-key range. A white key at either end has no black neighbor past it.
+const LOWEST_KEY = 21;
+const HIGHEST_KEY = 108;
+
 export function keyRects(note: number, g: KeyGeometry = IMAGE_KEY_GEOMETRY): KeyRect[] {
     const half = g.blackWidth / 2;
     if (isBlackKey(note)) {
@@ -38,8 +42,8 @@ export function keyRects(note: number, g: KeyGeometry = IMAGE_KEY_GEOMETRY): Key
     }
     const left = Math.floor(note / 12) * 7 + WHITE_LEFT[note % 12];
     const right = left + 1;
-    const upper0 = isBlackKey(note - 1) ? blackCenter(note - 1) + half : left;
-    const upper1 = isBlackKey(note + 1) ? blackCenter(note + 1) - half : right;
+    const upper0 = note > LOWEST_KEY && isBlackKey(note - 1) ? blackCenter(note - 1) + half : left;
+    const upper1 = note < HIGHEST_KEY && isBlackKey(note + 1) ? blackCenter(note + 1) - half : right;
     return [
         { x0: upper0, x1: upper1, y0: 0, y1: g.blackLength },
         { x0: left, x1: right, y0: g.blackLength, y1: 1 },
