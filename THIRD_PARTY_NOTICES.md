@@ -66,7 +66,7 @@ SOFTWARE.
 
 Copyright HfG Schwaebisch Gmuend and the OpenMoji contributors. Licensed under CC BY-SA 4.0: <https://creativecommons.org/licenses/by-sa/4.0/>. Sources and uses:
 
-- <https://openmoji.org/library/emoji-1F527/> (wrench, U+1F527): `setup-icon.svg`.
+- <https://openmoji.org/library/emoji-1F527/> (wrench, U+1F527): `setup-icon.svg`, rotated 45 degrees.
 - <https://openmoji.org/library/emoji-1F3B8/> (guitar, U+1F3B8): `Guitar_White.svg` and `Bass_White.svg`.
 - <https://openmoji.org/library/emoji-1F3B9/> (musical keyboard, U+1F3B9): `Keys_White.svg`.
 - <https://openmoji.org/library/emoji-1FA78/> (drop of blood, U+1FA78), <https://openmoji.org/library/emoji-1F3B5/> (musical note, U+1F3B5) and <https://openmoji.org/library/emoji-1F36A/> (cookie, U+1F36A): merged into `RockyRoad_Temp.svg`, the app favicon.

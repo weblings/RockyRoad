@@ -7,7 +7,7 @@
     portrait: { w: 360, h: 640, z: 1, name: 'Phone portrait 360x640' },
     landscape: { w: 568, h: 320, z: 1, name: 'Phone landscape 568x320' }
   };
-  var S = { vp: 'wide', short: 'on', act: 'bottom', song: 'today' };
+  var S = { vp: 'wide', short: 'on', act: 'bottom', song: 'today', icon: 'setup-icon' };
 
   function img(n, c) { return '<img class="' + (c || '') + '" src="' + P + n + '.svg" alt="" width="16" height="16">'; }
   function mk(kind) {
@@ -35,7 +35,7 @@
   function songPage(part) {
     return '<div class="pre-screen">' + back('Library') + '<div class="pre-content">' + songHeader() +
       '<div class="dropdown-row"><div class="dropdown-row-item">' + dd(part) + '</div><div class="dropdown-row-item">' + dd('Normal') + '</div></div>' +
-      '<div class="pre-action-row"><button class="btn btn-dark btn-lg pre-tune-btn">' + img('setup-icon') + '<span>Setup</span></button>' +
+      '<div class="pre-action-row"><button class="btn btn-dark btn-lg pre-tune-btn">' + (S.icon !== 'setup-icon' ? '<img src="' + S.icon + '.svg" alt="" width="16" height="16">' : '<img src="setup-icon-old.svg" alt="" width="16" height="16">') + '<span>Setup</span></button>' +
       '<button class="btn btn-light btn-lg pre-play-btn">&#9654; Play</button></div></div></div>';
   }
 
@@ -210,6 +210,7 @@
   }).join('') +
     '<div class="mk-group mk-decisions"><b>Decisions (every frame)</b>' +
     '<label>Viewport <select data-k="vp"><option value="wide">Wide 1280x800</option><option value="portrait">Phone portrait 360x640</option><option value="landscape">Phone landscape 568x320</option></select></label>' +
+    '<label>Setup button icon <select data-k="icon"><option value="setup-icon">A: Upright wrench (original)</option><option value="wrench-diagonal">B: Wrench diagonal</option><option value="wrench-rotated">C: Current wrench rotated</option><option value="wrench-double">D: Double-sided wrench</option><option value="wrench-double-wide">E: Double-sided, smaller heads, straight handle</option><option value="wrench-double-wider">F: Same, even wider heads and handle</option><option value="wrench-screwdriver">G: Wrench and screwdriver diagonal</option><option value="wrench-screwdriver-2">H: Wrench and screwdriver diagonal 2</option><option value="wrench-screwdriver-3">I: Wrench and screwdriver diagonal 3</option><option value="wrench-screwdriver-4">J: Wrench and screwdriver diagonal 4</option><option value="wrench-screwdriver-5">K: Wrench and screwdriver diagonal 5</option></select></label>' +
     '<span class="decided">Decided: Song card today (hero art, compact only when short). Action row pinned bottom, 16px like Back. Short-landscape tuner on.</span></div>';
   [].forEach.call(strip.querySelectorAll('select'), function (s) { s.onchange = function () { S[s.dataset.k] = s.value; render(); }; });
   window.addEventListener('hashchange', render);
