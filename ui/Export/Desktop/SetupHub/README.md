@@ -27,3 +27,8 @@ Static mock of the desktop Setup screens (Keys and guitar) from `docs/planning/K
 - Tightest non-tuner frame in landscape: guitar Mic ready, Play bottom 288 of 320.
 
 - Action row "pinned bottom" also applies to the tuner (Retune/Done 16 px from the bottom). "Card height gap" does not apply there, since the tuner has no Scoring card, so it stays as today.
+
+## Setup button icon (LOCKED 2026-12-06: C)
+
+- C is the OpenMoji wrench rotated 45 degrees, shipped as `public/setup-icon.svg` (desktop and XR).
+- The strip dropdown still lists A to K for comparison. A uses `setup-icon-old.svg` (the previous upright wrench). B and D to K use SVGs with nested transforms, clips or `use`, which XR rendered as a white box (seen with E), so they would need flattening to plain paths before shipping.

@@ -151,3 +151,41 @@ the rest.
 **Fix:** Expose every sibling's real interactivity setter the same way, and have the callee call
 them directly rather than trusting that whichever caller invoked it already did so — a callee that
 can enforce its own invariant shouldn't depend on every caller remembering to.
+
+---
+
+## `PanelUISystem` scales a document up to fit `maxWidth` x `maxHeight`, so a modal panel needs its own `maxWidth`
+Tags: panelui, maxwidth, scaling, modal, size
+Applies-when: adding a PanelUI panel that is smaller than the standard 0.4 x 0.3 m slot
+
+**Symptom:** A 28 cm modal and a 37 cm tuner modal both rendered as wide as the 40 cm Setup panel
+behind them, and the modal was taller than its content suggested. The sizes in the `.uikitml` had
+no visible effect.
+
+**Root cause:** `PanelUISystem` calls `setTargetDimensions(maxWidth, maxHeight)` every frame and
+`UIKitDocument.updateScaling()` applies `min(maxWidth / width, maxHeight / height)` as a uniform
+scale. Every panel was created with 0.4 x 0.3, so anything smaller was scaled up to fill it.
+
+**Fix:** set `maxWidth` to the panel's own width in meters (0.28 for a 28 cm modal) and leave
+`maxHeight` at 0.3 so the width is the limit. The scale is then 1 and the uikitml centimeters are
+real. Check the scale first when a panel looks the wrong size.
+
+---
+
+## Draw order between uikit panels is set on the `UIKitDocument` group, because it resets the group order
+Tags: renderorder, grouporder, transparent-sort, depthwrite, z-fighting, panelui
+Applies-when: one PanelUI panel must always draw over another, or a modal renders behind the panel under it
+
+**Symptom:** A modal panel 3 mm in front of Setup sometimes drew behind it, depending on where the
+headset was. Setting `renderOrder` on a `Group` wrapper above the panel changed nothing. Forcing
+`depthWrite = true` on the modal made it z-fight.
+
+**Root cause:** Every uikit mesh is transparent, so one sorted list draws them. `@pmndrs/uikit`
+`reversePainterSortStable` sorts by group order, then `renderOrder`, then the panel root's distance,
+and caches that distance the first time it is read, so the order froze at the first viewing angle.
+Three sets the group order from the nearest `Group` ancestor, and the `UIKitDocument` that holds the
+meshes is itself a `Group` with `renderOrder` 0, which replaced the wrapper's value.
+
+**Fix:** set `renderOrder` on the loaded `PanelDocument` document (poll until it exists). Use one
+value per layer: Setup 0, dim panel 1, modals 2. Leave `depthWrite` at its default. Panels 4 mm and
+11 mm apart then stack the same from any angle.

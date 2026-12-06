@@ -1,0 +1,12 @@
+<style>
+  /* Scale: 1 unit = 1cm. Dims Setup behind the tuner and info modals. Same footprint as Setup, no children, no input. */
+  .panel {
+    width: 40;
+    height: 30;
+    background-color: rgba(2, 2, 2, 0.84);
+    border-radius: 1.2;
+    pointer-events: none;
+  }
+</style>
+
+<div class="panel"></div>

@@ -1,6 +1,8 @@
 // Persistent user settings — stored as a single JSON blob in localStorage.
 // All screens that read or write settings import loadSettings / saveSettings.
 
+import { allowedInputs, type InputChoice } from './SetupModel';
+
 const SETTINGS_KEY = 'chartplayer-settings';
 
 export interface Settings {
@@ -19,6 +21,7 @@ export interface Settings {
     keysLeftHandColor: string;  // hex color for left-hand notes
     remoteServerUrl: string;    // base URL for the remote song server; empty = none
     lastInstrumentType: string | null; // InstrumentType of the last-played part, shared XR/desktop
+    savedInput: Record<string, InputChoice>; // Setup Input per InstrumentType; a missing key means none
 }
 
 const DEFAULTS: Settings = {
@@ -37,6 +40,7 @@ const DEFAULTS: Settings = {
     keysLeftHandColor: '#E33737', // red
     remoteServerUrl: '',
     lastInstrumentType: null,
+    savedInput: {},
 };
 
 export function loadSettings(): Settings {
@@ -47,10 +51,33 @@ export function loadSettings(): Settings {
             // Pure black is an unpopulated color input, not a user choice.
             if (!s.keysRightHandColor || s.keysRightHandColor.toLowerCase() === '#000000') s.keysRightHandColor = DEFAULTS.keysRightHandColor;
             if (!s.keysLeftHandColor  || s.keysLeftHandColor.toLowerCase()  === '#000000') s.keysLeftHandColor  = DEFAULTS.keysLeftHandColor;
+            s.savedInput = cleanSavedInput(s.savedInput);
             return s;
         }
     } catch { /* corrupt data — fall through to defaults */ }
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, savedInput: {} };
+}
+
+// Drops anything that is not a known choice, so a hand-edited blob can't reach the Setup model.
+function cleanSavedInput(raw: unknown): Record<string, InputChoice> {
+    const out: Record<string, InputChoice> = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const [type, choice] of Object.entries(raw)) {
+        if (choice === 'none' || choice === 'mic' || choice === 'midi') out[type] = choice;
+    }
+    return out;
+}
+
+// The saved Input for a part. A choice the part can't offer (midi on guitar) reads as none.
+export function loadSavedInput(instrumentType: string): InputChoice {
+    const choice = loadSettings().savedInput[instrumentType] ?? 'none';
+    return allowedInputs(instrumentType).includes(choice) ? choice : 'none';
+}
+
+export function saveSavedInput(instrumentType: string, choice: InputChoice): void {
+    const s = loadSettings();
+    s.savedInput[instrumentType] = choice;
+    saveSettings(s);
 }
 
 export function saveSettings(s: Settings): void {

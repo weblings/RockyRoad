@@ -173,3 +173,13 @@ segments work but read as visibly banded.
 
 **Fix:** Generate one PNG per color from the shared palette (`tools/gen-tuner-fade.ts`) and swap `src`,
 with `keepAspectRatio: false`. Re-run the generator when the palette changes.
+
+---
+
+## Copying class blocks between `.uikitml` files copies their latent bugs
+Tags: uikitml, duplication, padding, encoding
+Applies-when: building a new panel by lifting classes from `song.uikitml` or another panel
+
+`song.uikitml` still has single-value `padding: 0.8` on `.back-btn` and `.action-btn`, which the shorthand lesson says compiles to a bare `"padding"` key that does nothing. Lifting the blocks into `setup.uikitml` carried both over, and a grep of `public/ui/setup.json` caught them. Reading and rewriting the files with Python's default encoding on Windows also turned every em dash into mojibake.
+
+**How to apply:** after copying, grep the compiled `public/ui/<name>.json` for bare `"padding"`, `"margin"` and `"gap"`. Open and write with `encoding='utf8'`. `song.json` still has two bare padding keys.

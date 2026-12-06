@@ -40,6 +40,8 @@ const AUTO_BOOST_RMS = 0.02;
 const AUTO_BOOST_AFTER_MS = 2000;
 const MAX_GAIN = 24;
 
+const MIN_HZ_RATIO = 0.8;
+
 export class TunerMachine {
     readonly offsets: number[];
     readonly targetMidis: number[];
@@ -239,6 +241,11 @@ export class TunerMachine {
             ? Math.min(1, (timestamp - this.dwellStart) / dwellMs)
             : 0;
     }
+}
+
+/** Lowest pitch worth hearing for a tuning: a bit under the lowest target, so a flat string is found but room rumble is not. */
+export function tunerMinHz(offsets: number[]): number {
+    return 440 * Math.pow(2, (Math.min(...computeTargetMidis(offsets), 40) - 69) / 12) * MIN_HZ_RATIO;
 }
 
 function computeTargetMidis(offsets: number[]): number[] {
