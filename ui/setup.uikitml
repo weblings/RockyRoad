@@ -339,13 +339,14 @@
     gap-row: 0.6;
     gap-column: 0.6;
   }
+  /* Padded hit area around the 1.8 icon, so the hover color shows it can be pressed. */
   .info-btn {
-    width: 1.8;
-    height: 1.8;
+    width: 2.7;
+    height: 2.7;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 0.9;
+    border-radius: 1.35;
     cursor: pointer;
   }
   .info-btn:hover { background-color: #333333; }

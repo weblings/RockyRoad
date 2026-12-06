@@ -3,7 +3,7 @@
   .panel {
     width: 40;
     height: 30;
-    background-color: rgba(10, 10, 10, 0.6);
+    background-color: rgba(2, 2, 2, 0.84);
     border-radius: 1.2;
     pointer-events: none;
   }

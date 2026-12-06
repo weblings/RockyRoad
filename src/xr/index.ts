@@ -787,10 +787,10 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
         poll();
     }
 
-    // Dim layer between Setup (z 0) and the modals over it (z 0.003). A separate panel gives it its own world depth.
+    // Dim layer between Setup (z 0) and the modals over it (z 0.015). A separate panel gives it its own world depth.
     const setupScrimObj = new Group();
     setupScrimObj.renderOrder = 1;
-    setupScrimObj.position.set(0, 0.169, 0.0015);
+    setupScrimObj.position.set(0, 0.169, 0.004);
     setupScrimObj.visible = false;
     const setupScrimEntity = world.createTransformEntity(setupScrimObj, {
         parent: grabBarEntity,
@@ -805,7 +805,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     // External mic info modal over Setup, same slot as the tuner modal.
     const infoPanelObj = new Group();
     infoPanelObj.renderOrder = 2;
-    infoPanelObj.position.set(0, 0.169, 0.003);
+    infoPanelObj.position.set(0, 0.169, 0.015);
     infoPanelObj.visible = false;
     const infoPanelEntity = world.createTransformEntity(infoPanelObj, {
         parent: grabBarEntity,
@@ -835,7 +835,7 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     const tunerPanelObj = new Group();
     tunerPanelObj.renderOrder = 2;
     // In front of the Setup panel, which it overlays as a modal.
-    tunerPanelObj.position.set(0, 0.169, 0.003);
+    tunerPanelObj.position.set(0, 0.169, 0.015);
     tunerPanelObj.visible = false;
     const tunerPanelEntity = world.createTransformEntity(tunerPanelObj, {
         parent: grabBarEntity,
