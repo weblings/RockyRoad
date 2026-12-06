@@ -220,3 +220,13 @@ Applies-when: calibrating a virtual layout to a physical instrument with a fixed
 `PIANO_SCALE_88` fixed a white key at about 23.3 mm. A real 88-key piano here has 20 mm keys, so the layout matched at the center and drifted toward the ends.
 
 **Fix:** divide the horizontal distance between the A0 and C8 touches by their 408 scene units, falling back to the standard scale outside plus or minus 30 percent.
+
+---
+
+## With depth testing off, layering is decided by quad submission order
+Tags: rendering, quadbatch, draw-order, layering
+Applies-when: one kind of shape must sit under or over another across many notes in a `QuadBatch` scene
+
+Drawing each note's tail with its head let a later note's tail cover an earlier note's head. Changing height or Z does nothing, since `QuadBatch` never depth tests.
+
+**Fix:** defer the lower layer, then place its quads beneath with `QuadBatch.moveQuadsUnder`. Text sprites are a separate batch and unaffected.

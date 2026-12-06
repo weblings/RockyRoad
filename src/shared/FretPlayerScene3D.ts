@@ -129,6 +129,7 @@ export class FretPlayerScene3D extends ChartScene3D {
     // Frame-local flag: true while drawing a note in the grace period.
     // Set in the drawQuads note loop; read by drawSingleNote and drawChordOutline.
     private _isGraceDraw = false;
+    private readonly pendingTails: { height: number; draw: () => void }[] = [];
 
     // Frame state — reset each DrawQuads call
     private minFret = 0;
@@ -419,6 +420,7 @@ export class FretPlayerScene3D extends ChartScene3D {
         }
 
         // ── 6. Draw all notes (backward — furthest ahead renders first = under) ─
+        const noteStart = this.quadBatch.quadCount;
         for (let p = lastNoteIdx; p >= this.startNotePosition; p--) {
             const note = notes[p];
             if (note.TimeOffset > this.endTime) continue;
@@ -427,6 +429,13 @@ export class FretPlayerScene3D extends ChartScene3D {
             this.drawNote(note);
         }
         this._isGraceDraw = false;
+
+        // Tails go under every note visual, lowest string first so higher ones overlap lower.
+        const tailStart = this.quadBatch.quadCount;
+        this.pendingTails.sort((a, b) => a.height - b.height);
+        for (const tail of this.pendingTails) tail.draw();
+        this.pendingTails.length = 0;
+        this.quadBatch.moveQuadsUnder(tailStart, noteStart);
 
         // ── 7. String lines at the "now" face ─────────────────────────────────
         for (let str = 0; str < this.numStrings; str++) {
@@ -619,7 +628,8 @@ export class FretPlayerScene3D extends ChartScene3D {
                 this.minFret = Math.min(this.minFret, note.HandFret);
                 this.maxFret = Math.max(this.maxFret, note.HandFret + 3);
 
-                this.drawFlatImage(this.stringNoteTrailImages[note.String], drawFret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.05);
+                this.pendingTails.push({ height: this.getStringHeight(stringOffset), draw: () =>
+                    this.drawFlatImage(this.stringNoteTrailImages[note.String], drawFret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.05) });
             }
 
             if (!isCurrent || drawCurrent) {
@@ -636,20 +646,23 @@ export class FretPlayerScene3D extends ChartScene3D {
                 this.maxFret = Math.max(this.maxFret, drawFret);
 
                 // Sustain trail
-                if (isSlide) {
-                    const slideTo = note.SlideFret ?? drawFret;
-                    this.drawImageTrail(
-                        this.stringNoteTrailImages[note.String], stringColor, 0.03,
-                        new THREE.Vector3(drawFret - 0.5, this.getStringHeight(stringOffset), noteHeadTime),
-                        new THREE.Vector3(slideTo - 0.5,  this.getStringHeight(stringOffset), noteHeadTime + noteSustain),
-                    );
-                } else if (isBend) {
-                    this.drawBend(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeLength, stringOffset, note.CentsOffsets!, stringColor);
-                } else if (isVibrato) {
-                    this.drawVibrato(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeOffset + note.TimeLength, this.getStringHeight(stringOffset), stringColor);
-                } else {
-                    this.drawFlatImage(this.stringNoteTrailImages[note.String], note.Fret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.03);
-                }
+                const fret = drawFret;
+                this.pendingTails.push({ height: this.getStringHeight(stringOffset), draw: () => {
+                    if (isSlide) {
+                        const slideTo = note.SlideFret ?? fret;
+                        this.drawImageTrail(
+                            this.stringNoteTrailImages[note.String], stringColor, 0.03,
+                            new THREE.Vector3(fret - 0.5, this.getStringHeight(stringOffset), noteHeadTime),
+                            new THREE.Vector3(slideTo - 0.5,  this.getStringHeight(stringOffset), noteHeadTime + noteSustain),
+                        );
+                    } else if (isBend) {
+                        this.drawBend(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeLength, stringOffset, note.CentsOffsets!, stringColor);
+                    } else if (isVibrato) {
+                        this.drawVibrato(this.stringNoteTrailImages[note.String], note.Fret - 0.5, note.TimeOffset, note.TimeOffset + note.TimeLength, this.getStringHeight(stringOffset), stringColor);
+                    } else {
+                        this.drawFlatImage(this.stringNoteTrailImages[note.String], note.Fret - 0.5, noteHeadTime, noteHeadTime + noteSustain, this.getStringHeight(stringOffset), stringColor, 0.03);
+                    }
+                } });
             }
 
             if (!isCurrent || drawCurrent) {
