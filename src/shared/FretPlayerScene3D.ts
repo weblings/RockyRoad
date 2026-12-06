@@ -472,8 +472,12 @@ export class FretPlayerScene3D extends ChartScene3D {
                 : makeColor(1, 0.15, 0.15, alpha);
             const strOff = this.getStringOffset(notes[i].String);
             const yMid = this.getStringHeight(strOff);
-            this.drawFretVerticalLine(notes[i].Fret - 1, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
-            this.drawFretVerticalLine(notes[i].Fret,     this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            // Open strings have no fret of their own, so flash the edges of their drawn span.
+            const { Fret, HandFret } = notes[i];
+            const low  = Fret === 0 ? this.handSpanLow(HandFret)  : Fret - 1;
+            const high = Fret === 0 ? this.handSpanHigh(HandFret) : Fret;
+            this.drawFretVerticalLine(low,  this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
+            this.drawFretVerticalLine(high, this.startTime, yMid - 2, yMid + 2, flashColor, 0.08);
         }
 
         // ── 9. Current chord / finger overlays ────────────────────────────────
