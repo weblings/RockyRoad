@@ -19,7 +19,8 @@ import { OptionDropdown, type DynamicOption, type OptionMenuLayout, type WorldPo
 // uikit Setup panel (ui/setup.uikitml): Input choice and its card for None, Mic and MIDI.
 
 const INPUT_LABEL: Record<InputChoice, string> = { none: 'None', mic: 'Mic', midi: 'MIDI' };
-const XR_OFFERED: readonly InputChoice[] = ['none', 'mic', 'midi'];
+// Keys mic is off in XR for now: Quest mic runs showed octave errors and a muting track (RockyRoad-n6k.4).
+const xrOffered = (type: string): readonly InputChoice[] => type === 'Keys' ? ['none', 'midi'] : ['none', 'mic', 'midi'];
 
 // Mirrors .option-item/.option-menu-inner in ui/setup.uikitml. Menu height is set per option count.
 const ITEM_HEIGHT = 2.2;
@@ -115,7 +116,7 @@ export class XRSetupScene {
         this._ctx = ctx;
         this._active = true;
         const saved = loadSavedInput(ctx.part.type);
-        this._input = XR_OFFERED.includes(saved) && allowedInputs(ctx.part.type).includes(saved) ? saved : 'none';
+        this._input = xrOffered(ctx.part.type).includes(saved) && allowedInputs(ctx.part.type).includes(saved) ? saved : 'none';
         this._gain = Math.min(loadSettings().inputGain ?? 1, MAX_GAIN);
         this._lastLive.clear();
         this._startInput();
@@ -136,6 +137,8 @@ export class XRSetupScene {
 
     // Releases the mic and stops the polls. Called whenever the panel is hidden.
     hide(): void {
+        // Already hidden: a second hide must not release the mic that Play now owns.
+        if (!this._active) return;
         this._active = false;
         this._stopInput();
     }
@@ -356,7 +359,7 @@ export class XRSetupScene {
     }
 
     private _wireInputDropdown(doc: UIKitDocument, type: string): void {
-        const choices = allowedInputs(type).filter(c => XR_OFFERED.includes(c));
+        const choices = allowedInputs(type).filter(c => xrOffered(type).includes(c));
         this._inputDropdown.setTriggerLabel(doc, INPUT_LABEL[this._input], 'option-label');
 
         const options: DynamicOption[] = choices.map(c => ({

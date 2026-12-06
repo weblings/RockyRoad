@@ -47,7 +47,7 @@ import { CountdownTimer } from "../shared/CountdownTimer";
 import { CalibrationSystem } from "./CalibrationSystem";
 import { XRSongLibrary } from "./XRSongLibrary";
 import { loadAllSources, type SourcedEntry } from "../shared/SongSource";
-import { debugOn } from "../shared/DebugLog";
+import { debugLog, debugOn } from "../shared/DebugLog";
 import { XRPreScene } from "./XRPreScene";
 import { XRTunerScene } from "./XRTunerScene";
 import { XRSetupInfoScene } from "./XRSetupInfoScene";
@@ -58,8 +58,13 @@ import { showMicSiteBlockedToast, showMidiSiteBlockedToast } from "./MicPermissi
 import { XRActiveScene } from "./XRActiveScene";
 import { XRSettingsScene } from "./XRSettingsScene";
 import { loadSavedInput, loadSettings, type Settings } from "../shared/Settings";
+import { micSource } from "../shared/MicSource";
 import { midiSource } from "../shared/MidiSource";
 import { MidiScoring } from "../shared/MidiNoteAdapter";
+import { NoteFramePipeline } from "../shared/NoteFramePipeline";
+import { HeardKeys } from "../shared/HeardKeys";
+import { PolyphonAdapter } from "../shared/PolyphonAdapter";
+import { POLYPHON_LATENCY, polyphonConfigFromParams, polyphonOffsetFromParams } from "../shared/PolyphonConfig";
 import { fromHex } from "../shared/UIColor";
 import type {
     SongStructure, SongKeyboardNotes, SongInstrumentNotes, SongSection, SongInfo,
@@ -997,26 +1002,28 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     // the Library/Settings cases above.
     world.globals.cancelCountdown = cancelCountdown;
 
-    // Keys scored from a MIDI keyboard. One per highway scene, torn down with it.
+    // Keys scored from a MIDI keyboard or the mic (Polyphon). One per highway scene, torn down with it.
     let keysScoring: {
-        scene: KeysPlayerScene3D; player: SongPlayer; scoring: MidiScoring; stopNotes: () => void; last: number;
+        scene: KeysPlayerScene3D; player: SongPlayer; input: 'midi' | 'mic'; live: boolean;
+        sweep: () => void; reset: () => void; stop: () => void; last: number;
     } | null = null;
 
     function stopKeysScoring(): void {
-        keysScoring?.stopNotes();
+        keysScoring?.stop();
         keysScoring = null;
     }
 
-    // Only scores while a keyboard is connected, so Skip with no keyboard plays unscored.
+    // MIDI scores only while a keyboard is connected, the mic only once the detector runs.
     world.globals.keysScoreTick = (): void => {
         const k = keysScoring;
+        if (!k) return;
         const state = midiSource.current.state;
-        if (!k || (state !== 'connected' && state !== 'first-note')) return;
+        if (k.input === 'midi' ? state !== 'connected' && state !== 'first-note' : !k.live) return;
         const t = k.player.currentSecond;
         // Any seek or rollback jumps the clock, so restart the run.
-        if (t < k.last - 0.05 || t > k.last + 1) { k.scoring.reset(); k.scene.resetDetection(); }
+        if (t < k.last - 0.05 || t > k.last + 1) { k.reset(); k.scene.resetDetection(); }
         k.last = t;
-        k.scoring.sweep();
+        k.sweep();
     };
 
     // Disposes the mounted highway mesh and hides whichever grab bar owns it.
@@ -1374,20 +1381,70 @@ World.create(document.getElementById("scene-container") as HTMLDivElement, {
     function showHeldKeys(songPlayer: SongPlayer): void {
         const scene = world.globals.highwayScene;
         if (!(scene instanceof KeysPlayerScene3D)) return;
-        const midi = loadSavedInput('Keys') === 'midi';
+        const saved = loadSavedInput('Keys');
+        const input = saved === 'mic' ? 'none' : saved; // Keys mic is off in XR, see XRSetupScene
+        const midi = input === 'midi';
         scene.pressedKeys = midi ? midiSource.held : new Set();
+        if (midi) void midiSource.refresh();
         if (!midi) { stopKeysScoring(); return; }
-        void midiSource.refresh();
-        if (keysScoring?.scene === scene) return; // same scene after Settings or calibration
+        if (keysScoring?.scene === scene && keysScoring.input === input) return; // same scene after Settings or calibration
         stopKeysScoring();
         const { notes, notesDetected } = scene.detectionState();
-        const scoring = new MidiScoring({
-            targets: notes.map(n => ({ time: n.TimeOffset, midi: n.Note })), notesDetected, time: songPlayer,
+        const targets = notes.map(n => ({ time: n.TimeOffset, midi: n.Note }));
+        if (midi) {
+            const scoring = new MidiScoring({ targets, notesDetected, time: songPlayer });
+            const stopNotes = midiSource.onNote(e => scoring.noteOn(e.note));
+            keysScoring = {
+                scene, player: songPlayer, input, live: true, last: songPlayer.currentSecond,
+                sweep: () => scoring.sweep(), reset: () => scoring.reset(), stop: stopNotes,
+            };
+            return;
+        }
+        const config = polyphonConfigFromParams(new URLSearchParams(location.search));
+        const pipeline = new NoteFramePipeline({
+            targets, notesDetected, time: songPlayer, latency: () => POLYPHON_LATENCY, config,
+            scorer: { tolerance: 0, octaveFold: false }, devOffset: polyphonOffsetFromParams(new URLSearchParams(location.search)),
         });
-        keysScoring = {
-            scene, player: songPlayer, scoring, last: songPlayer.currentSecond,
-            stopNotes: midiSource.onNote(e => scoring.noteOn(e.note)),
+        const heard = new HeardKeys(targets);
+        scene.pressedKeys = heard.keys;
+        let frames = 0, withNotes = 0, restarts = 0;
+        // A dead mic track stops the detector. Drop the shared stream and reopen it, a few tries at most.
+        const restart = (): void => {
+            if (keysScoring !== entry || restarts >= 3) return;
+            restarts++;
+            entry.live = false;
+            adapter.stop();
+            micSource.release();
+            window.setTimeout(() => {
+                if (keysScoring !== entry) return;
+                void adapter.start().then(ok => { if (keysScoring === entry) entry.live = ok; debugLog('polyphon', 'xr-restart', { ok, restarts }); });
+            }, 300);
         };
+        const adapter = new PolyphonAdapter({
+            config,
+            onFrame: f => {
+                frames++; if (f.length) withNotes++;
+                const { on } = heard.update(f, songPlayer.currentSecond);
+                for (const midi of on) debugLog('polyphon', 'key-on', { midi, sec: songPlayer.currentSecond });
+                pipeline.feed(f);
+            },
+            onError: err => { debugLog('polyphon', 'error', { message: String(err) }); if (String(err).includes('track ended')) restart(); },
+        });
+        const statTimer = window.setInterval(() => debugLog('polyphon', 'xr-frames', {
+            frames, withNotes, observed: pipeline.observed, stats: adapter.stats,
+            trackState: micSource.currentStream?.getAudioTracks()[0]?.readyState, muted: micSource.currentStream?.getAudioTracks()[0]?.muted,
+        }), 2000);
+        const entry = {
+            scene, player: songPlayer, input, live: false, last: songPlayer.currentSecond,
+            sweep: () => pipeline.sweep(), reset: () => pipeline.reset(),
+            stop: () => { adapter.stop(); heard.clear(); window.clearInterval(statTimer); },
+        };
+        keysScoring = entry;
+        void adapter.start().then(ok => {
+            debugLog('polyphon', 'xr-start', { ok, notes: targets.length, pitches: [...new Set(targets.map(t => t.midi))].sort((a, b) => a - b).join(','), assets: config.assetBaseUrl, hasStream: !!micSource.currentStream });
+            if (keysScoring !== entry) adapter.stop(); // scene gone while starting
+            else entry.live = ok;
+        });
     }
 
     function showActiveScene(

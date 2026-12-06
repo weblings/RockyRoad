@@ -442,3 +442,23 @@ Applies-when: a renderer needs current state (held keys) from a source that only
 `MidiSource` published Note On only, so the highway could not draw held keys. Subscribing in the renderer would duplicate Note Off and unplug handling.
 
 **How to apply:** keep the state in the single owner (`midiSource.held`), cleared on unplug and release, and hand consumers the same Set instance to read each frame.
+
+---
+
+## A teardown that can run twice must no-op once another owner holds the resource
+Tags: lifecycle, shared-state, micsource, idempotence
+Applies-when: a screen's `hide()` or `stop()` releases a shared singleton such as the mic stream
+
+`XRSetupScene.hide()` was called a second time after Play had started and released the shared mic stream the new owner was using, which ended the detector's track. Nothing in the screen's own code looked wrong.
+
+**How to apply:** guard `hide()` on its own active flag and return early when already hidden. Grep every caller of a release before assuming it runs once.
+
+---
+
+## A filter tuned on one input's recordings can hide the only signal from another
+Tags: filtering, polyphon, xr, tuning
+Applies-when: reusing a tuned filter or gate on a different microphone, device or platform
+
+The harmonic ghost filter was tuned on desktop frames, where octave-up readings were extras. On the Quest mic the detector reported the octave above the chart almost exclusively, so the filter hid every reading and no key lit.
+
+**How to apply:** record a short run on each platform (`debug=polyphon`) and look at which pitches arrive before porting a filter. Treat "no output" after a port as a possible over-filter, not only a dead input.

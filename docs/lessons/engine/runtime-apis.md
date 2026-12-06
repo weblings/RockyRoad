@@ -269,3 +269,23 @@ Applies-when: building UI on `midiSource` that reacts to the site's MIDI permiss
 was not reproduced in a browser.
 
 **How to apply:** poll `permissions.query({name:'midi'})`. On denied call `midiSource.release()` then `refresh()`. On granted call `refresh()`.
+
+---
+
+## The Quest mic track can go muted and then end mid-session, and PitchPlease stops on it
+Tags: quest, microphone, pitchplease, polyphon
+Applies-when: running a mic detector for minutes in the headset, or restarting one after an error
+
+On Quest with an external mic the shared stream's track reported `muted: true` after about 140 s of play with no notes arriving, then ended at 162 s. PitchPlease then raised `The microphone audio track ended` and stayed stopped, with the frame counter frozen.
+
+**Fix:** log `track.muted` and `readyState` beside frame counts. On that error call `micSource.release()`, wait about 300 ms and `start()` again, which recovered here. Cause of the muting is unknown.
+
+---
+
+## Polyphon frames carry one-frame blips and real notes drop out for up to 130 ms
+Tags: polyphon, detector, filtering, key-visual
+Applies-when: smoothing or thresholding detector frames for a display
+
+In recorded Mary frames half of all per-pitch runs last one frame (10 ms median) and some blips reach probability 0.96. Real held notes have gaps of 16 to 130 ms. Probability thresholds with a short hold therefore flicker either way.
+
+**Fix:** smooth by duty cycle, lighting a key at 50 percent presence over 100 ms and clearing under 20 percent (`HeardKeys`). Measure run and gap lengths from a `polyphon-frames` log before picking constants.

@@ -19,6 +19,7 @@ import { NoteFramePipeline } from "../shared/NoteFramePipeline";
 import { RunRecorder } from "../shared/FrameRecording";
 import { MonoRunRecorder } from "../shared/MonoRunRecording";
 import { HitDeltaLog } from "../shared/NoteTimeMapper";
+import { HeardKeys } from "../shared/HeardKeys";
 import { PolyphonAdapter } from "../shared/PolyphonAdapter";
 import { POLYPHON_LATENCY, polyphonConfigFromParams, polyphonOffsetFromParams } from "../shared/PolyphonConfig";
 import { debugLog, debugOn } from "../shared/DebugLog";
@@ -70,7 +71,7 @@ export class ActiveSceneScreen implements IScreen {
     private monoRecorder: MonoRunRecorder | null = null;
     private monoDetected: Int8Array | null = null;
 
-    // ?input=polyphon only. Keys parts are scored from the mic via Polyphon.
+    // Keys parts with saved Input Mic are scored from the mic via Polyphon.
     private polyAdapter: PolyphonAdapter | null = null;
     private polyPipeline: NoteFramePipeline | null = null;
     private polyRecorder: RunRecorder | null = null;
@@ -278,10 +279,10 @@ export class ActiveSceneScreen implements IScreen {
         void micSource.acquire(); // shared, so a rebuild or skipped tuner never re-prompts
     }
 
-    // Keys only, behind ?input=polyphon. Flag off leaves everything untouched.
+    // Keys only, when the saved Input is Mic. URL pp.* params still tune the config.
     private async setupPolyphon(): Promise<void> {
         const params = new URLSearchParams(location.search);
-        if (params.get('input') !== 'polyphon' || !this.keysScene || !this.songPlayer) return;
+        if (!this.hitVisuals || !this.keysScene || !this.songPlayer || loadSavedInput('Keys') !== 'mic') return;
         const { notes, notesDetected } = this.keysScene.detectionState();
         const player = this.songPlayer;
         const targets = notes.map(n => ({ time: n.TimeOffset, midi: n.Note }));
@@ -300,9 +301,14 @@ export class ActiveSceneScreen implements IScreen {
             onHit: deltas.record,
         });
         this.polyPipeline = pipeline;
+        const heard = new HeardKeys(targets);
+        this.keysScene.pressedKeys = heard.keys;
         const adapter = new PolyphonAdapter({
             config,
             onFrame: frame => {
+                const { on, off } = heard.update(frame, player.currentSecond);
+                for (const midi of on) debugLog('polyphon', 'key-on', { midi, sec: player.currentSecond });
+                for (const midi of off) debugLog('polyphon', 'key-off', { midi, sec: player.currentSecond });
                 recorder.frame({ sec: player.currentSecond, playing: player.isPlaying, rate: player.playbackRate }, frame);
                 pipeline.feed(frame);
             },
