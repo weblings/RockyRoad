@@ -55,7 +55,7 @@ export class KeysPlayerScene3D extends ChartScene3D {
     private static readonly FLASH_DURATION_MS = 500;
     private static readonly JUDGMENT_ROW_HEIGHT = 2;
     private static readonly OVERLAY_LEAD_S = 0.75;
-    private static readonly OUTLINE_COLOR = makeColor(1, 1, 1, 0.9);
+    private static readonly OUTLINE_ALPHA = 0.9;
     private static readonly OUTLINE_WIDTH = 0.5; // scene units, about 1.5 mm at piano scale
     private static readonly PRESSED_COLOR = makeColor(0.5, 0.5, 0.53, 0.4);
 
@@ -380,10 +380,13 @@ export class KeysPlayerScene3D extends ChartScene3D {
         const frame = this.keyboardFrame();
         if (!frame) return;
         const { depth, midX, z0 } = frame;
-        const color = KeysPlayerScene3D.OUTLINE_COLOR;
+        const color = { ...this.rightHandColor, a: KeysPlayerScene3D.OUTLINE_ALPHA };
+        // Black keys are filled at the hint overlay's opacity so they read apart from the white keys.
+        const fill = { ...this.rightHandColor, a: this.rightHandColor.a * 0.55 };
         const h = KeysPlayerScene3D.OUTLINE_WIDTH / 2;
         const y = 0.04;
         for (let note = this.minKey; note <= this.maxKey; note++) {
+            if (isBlackKey(note)) this.drawKeyShape(pixel, note, fill, 0.03, frame);
             const pts = keyOutline(note, this.keyGeometry).map(p => ({
                 x: this.keyX(p.x, midX), z: z0 + p.y * depth,
             }));
