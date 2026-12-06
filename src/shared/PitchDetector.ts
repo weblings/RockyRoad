@@ -10,6 +10,8 @@ export interface PitchResult {
     rms: number;        // 0–1, signal level at time of detection
 }
 
+import { CHORD_WINDOW } from './ChordCheck';
+
 const DEFAULT_MIN_RMS = 0.005;
 const DEFAULT_MIN_HZ  = 30;
 // High-pass corner as a fraction of minHz.
@@ -25,6 +27,8 @@ export class PitchDetector {
     private buf: Float32Array<ArrayBuffer>;
     private stream: MediaStream;
     private source: MediaStreamAudioSourceNode;
+    private chordAnalyser: AnalyserNode | null = null;
+    private chordBuf = new Float32Array(new ArrayBuffer(CHORD_WINDOW * 4));
     private capture: { node: ScriptProcessorNode; chunks: Int16Array[]; samples: number; max: number } | null = null;
 
     // Last measured RMS signal level (0–1). Updated on every detect() call even
@@ -80,11 +84,21 @@ export class PitchDetector {
         gainNode.connect(analyser);
         const det = new PitchDetector(ctx, analyser, gainNode, stream, minRms, source, minHz);
         det.ownsStream = ownsStream;
+        // Raw input (no gain or high-pass), which is what the chord settings were tuned on.
+        det.chordAnalyser = ctx.createAnalyser();
+        det.chordAnalyser.fftSize = CHORD_WINDOW;
+        source.connect(det.chordAnalyser);
         return det;
     }
 
     setGain(value: number): void {
         this.gainNode.gain.value = value;
+    }
+
+    // Level only, for meters on screens that don't run pitch detection.
+    measureRms(): number {
+        this.analyser.getFloatTimeDomainData(this.buf);
+        return (this.lastRms = computeRms(this.buf));
     }
 
     detect(): PitchResult | null {
@@ -94,10 +108,18 @@ export class PitchDetector {
         return result;
     }
 
+    recentAudio(): { samples: Float32Array; rate: number } | null {
+        if (!this.chordAnalyser) return null;
+        this.chordAnalyser.getFloatTimeDomainData(this.chordBuf);
+        return { samples: this.chordBuf, rate: this.ctx.sampleRate };
+    }
+
     get sampleRate(): number { return this.ctx.sampleRate; }
 
     // What the browser actually applied (it may ignore the echo/noise/AGC constraints).
     get trackSettings(): MediaTrackSettings { return this.stream.getAudioTracks()[0]?.getSettings() ?? {}; }
+
+    get capturedSamples(): number { return this.capture?.samples ?? 0; }
 
     // Dev capture of the raw (pre-gain) mic as Int16, capped at maxSeconds. Dev tooling only.
     startCapture(maxSeconds: number): void {

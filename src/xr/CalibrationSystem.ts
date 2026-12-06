@@ -331,7 +331,10 @@ export class CalibrationSystem extends createSystem({}) {
             .addVectors(this.leftPoint, this.rightPoint)
             .multiplyScalar(0.5);
 
-        const scale = PIANO_SCALE_88;
+        // Scale follows the two touches so any 88-key piano fits. Out-of-range falls back to standard.
+        const span = new THREE.Vector3().subVectors(this.rightPoint, this.leftPoint).setY(0).length();
+        const measured = span / HIGHWAY_CENTER_TO_CENTER_UNITS;
+        const scale = measured > PIANO_SCALE_88 * 0.7 && measured < PIANO_SCALE_88 * 1.3 ? measured : PIANO_SCALE_88;
 
         const worldUp = new THREE.Vector3(0, 1, 0);
 
@@ -503,8 +506,15 @@ export class CalibrationSystem extends createSystem({}) {
         }
     }
 
+    // Key outline on the Keys highway while lining it up with the real piano.
+    private setKeyOutline(on: boolean): void {
+        const scene = this.world.globals.highwayScene as { showKeyOutline?: boolean } | undefined;
+        if (scene && 'showKeyOutline' in scene) scene.showKeyOutline = on;
+    }
+
     private showFineTunePanel(): void {
         this._showPanel();
+        this.setKeyOutline(!this._fullRepositionInProgress);
 
         if (this._fullRepositionInProgress) {
             this._withDoc(doc => {
@@ -552,6 +562,7 @@ export class CalibrationSystem extends createSystem({}) {
                 this.showFineTunePanel();
             });
             reg('cal-done', () => {
+                this.setKeyOutline(false);
                 this.saveCalibration();
                 this._onComplete?.();
                 this._onComplete = null;
@@ -681,6 +692,7 @@ export class CalibrationSystem extends createSystem({}) {
         // Reset explicitly — otherwise update() keeps running prompt_left/prompt_right logic
         // (incl. the hint label chasing the hand) until the next startCalibration() call.
         this.state = 'idle';
+        this.setKeyOutline(false);
         this.hideCalibrationHint();
         (this.world.globals.showLibrary as (() => void) | undefined)?.();
     }

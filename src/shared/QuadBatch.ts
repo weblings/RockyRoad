@@ -145,6 +145,18 @@ export class QuadBatch {
         this.numQuads++;
     }
 
+    get quadCount(): number { return this.numQuads; }
+
+    // Draw order is paint order: moves the quads from `from` onward to start at `to`, underneath.
+    moveQuadsUnder(from: number, to: number): void {
+        const buffers: [Float32Array, number][] = [[this.positions, 12], [this.colors, 16], [this.uvs, 8], [this.edgeTs, 4]];
+        for (const [buf, size] of buffers) {
+            const moved = buf.slice(from * size, this.numQuads * size);
+            buf.copyWithin(to * size + moved.length, to * size, from * size);
+            buf.set(moved, to * size);
+        }
+    }
+
     // Mark buffers dirty and set draw range — called by draw() and also directly
     // in XR mode where the IWSDK render loop handles the actual draw call.
     flush(): void {

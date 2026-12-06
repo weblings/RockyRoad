@@ -1,0 +1,22 @@
+{
+  "DevOnly": true,
+  "SongName": "Chord drill (guitar)",
+  "ArtistName": "RockyRoad test",
+  "SongLengthSeconds": 28.0,
+  "InstrumentParts": [
+    {
+      "InstrumentName": "lead",
+      "InstrumentType": "LeadGuitar",
+      "Tuning": {
+        "StringSemitoneOffsets": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

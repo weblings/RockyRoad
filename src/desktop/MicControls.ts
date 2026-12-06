@@ -44,7 +44,7 @@ export function bindGainSlider(slider: HTMLInputElement, label: HTMLElement | nu
 
 /** Meter fill height and color for the current mic level. */
 export function paintMicMeter(fill: HTMLElement): void {
-    const rms = micSource.current?.lastRms ?? 0;
+    const rms = micSource.current?.measureRms() ?? 0;
     fill.style.height = `${Math.min(rms * 6, 1) * 100}%`;
     fill.style.background = rms > 0.05 ? '#44CC44' : '#CC8800';
 }

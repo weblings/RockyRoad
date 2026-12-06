@@ -19,7 +19,8 @@ import { OptionDropdown, type DynamicOption, type OptionMenuLayout, type WorldPo
 // uikit Setup panel (ui/setup.uikitml): Input choice and its card for None, Mic and MIDI.
 
 const INPUT_LABEL: Record<InputChoice, string> = { none: 'None', mic: 'Mic', midi: 'MIDI' };
-const XR_OFFERED: readonly InputChoice[] = ['none', 'mic', 'midi'];
+// Keys mic is off in XR for now: Quest mic runs showed octave errors and a muting track (RockyRoad-n6k.4).
+const xrOffered = (type: string): readonly InputChoice[] => type === 'Keys' ? ['none', 'midi'] : ['none', 'mic', 'midi'];
 
 // Mirrors .option-item/.option-menu-inner in ui/setup.uikitml. Menu height is set per option count.
 const ITEM_HEIGHT = 2.2;
@@ -33,7 +34,7 @@ const MIN_GAIN = 1;
 const MAX_GAIN = 24;
 const GAIN_STEP = 0.5;
 // Lower than the detector default because the Quest mic is quiet.
-const XR_MIN_RMS = 0.001;
+export const XR_MIN_RMS = 0.001;
 // Same mapping as the desktop meter: full at rms 1/6, green once clearly audible.
 const METER_SCALE = 6;
 const METER_LIVE_RMS = 0.05;
@@ -115,7 +116,7 @@ export class XRSetupScene {
         this._ctx = ctx;
         this._active = true;
         const saved = loadSavedInput(ctx.part.type);
-        this._input = XR_OFFERED.includes(saved) && allowedInputs(ctx.part.type).includes(saved) ? saved : 'none';
+        this._input = xrOffered(ctx.part.type).includes(saved) && allowedInputs(ctx.part.type).includes(saved) ? saved : 'none';
         this._gain = Math.min(loadSettings().inputGain ?? 1, MAX_GAIN);
         this._lastLive.clear();
         this._startInput();
@@ -136,6 +137,8 @@ export class XRSetupScene {
 
     // Releases the mic and stops the polls. Called whenever the panel is hidden.
     hide(): void {
+        // Already hidden: a second hide must not release the mic that Play now owns.
+        if (!this._active) return;
         this._active = false;
         this._stopInput();
     }
@@ -144,7 +147,7 @@ export class XRSetupScene {
     tick(): void {
         const doc = this._doc;
         if (!this._active || !doc) return;
-        const rms = micSource.current?.lastRms ?? 0;
+        const rms = micSource.current?.measureRms() ?? 0;
         const pct = Math.round(Math.min(rms * METER_SCALE, 1) * 50) * 2;
         this._setLive(doc, 'su-meter-fill', {
             height: `${pct}%`,
@@ -356,7 +359,7 @@ export class XRSetupScene {
     }
 
     private _wireInputDropdown(doc: UIKitDocument, type: string): void {
-        const choices = allowedInputs(type).filter(c => XR_OFFERED.includes(c));
+        const choices = allowedInputs(type).filter(c => xrOffered(type).includes(c));
         this._inputDropdown.setTriggerLabel(doc, INPUT_LABEL[this._input], 'option-label');
 
         const options: DynamicOption[] = choices.map(c => ({

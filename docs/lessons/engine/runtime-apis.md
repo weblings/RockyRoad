@@ -269,3 +269,39 @@ Applies-when: building UI on `midiSource` that reacts to the site's MIDI permiss
 was not reproduced in a browser.
 
 **How to apply:** poll `permissions.query({name:'midi'})`. On denied call `midiSource.release()` then `refresh()`. On granted call `refresh()`.
+
+---
+
+## The Quest mic track can go muted and then end mid-session, and PitchPlease stops on it
+Tags: quest, microphone, pitchplease, polyphon
+Applies-when: running a mic detector for minutes in the headset, or restarting one after an error
+
+On Quest with an external mic the shared stream's track reported `muted: true` after about 140 s of play with no notes arriving, then ended at 162 s. PitchPlease then raised `The microphone audio track ended` and stayed stopped, with the frame counter frozen.
+
+**Fix:** log `track.muted` and `readyState` beside frame counts. On that error call `micSource.release()`, wait about 300 ms and `start()` again, which recovered here. Cause of the muting is unknown.
+
+---
+
+## Polyphon frames carry one-frame blips and real notes drop out for up to 130 ms
+Tags: polyphon, detector, filtering, key-visual
+Applies-when: smoothing or thresholding detector frames for a display
+
+In recorded Mary frames half of all per-pitch runs last one frame (10 ms median) and some blips reach probability 0.96. Real held notes have gaps of 16 to 130 ms. Probability thresholds with a short hold therefore flicker either way.
+
+**Fix:** smooth by duty cycle, lighting a key at 50 percent presence over 100 ms and clearing under 20 percent (`HeardKeys`). Measure run and gap lengths from a `polyphon-frames` log before picking constants.
+
+## A monophonic pitch detector can't score chords, so verify the expected chord instead
+Tags: pitch-detection, scoring, chords, fft
+Applies-when: changing mic chord scoring or judging hit rates on a chart with chords
+
+`PitchDetector` returns one pitch per frame. Naming a chord from audio isn't needed since the chart says which to expect, but "are its notes present" alone passes about half of wrong chords through overtones. Also requiring the chord to explain most of the spectral peak energy is what separates them.
+
+**How to apply:** tune `ChordCheck.ts` on recorded takes (`?debug=chord-frames`, `tools/chord-eval.ts`), including a deliberately wrong take, since correct takes can't show false passes.
+
+## Mic level differs by over 10x between inputs, so set silence cutoffs from recordings
+Tags: mic, rms, noise-gate, gain, usb-audio
+Applies-when: adding or changing a loudness threshold on mic audio
+
+A cutoff set from desktop takes (raw RMS about 0.006) rejected 5 of 12 chords from a USB mic on the headset (about 0.0005) before they were checked. Raw analyser audio also ignores the app's gain slider.
+
+**How to apply:** record on the quietest input first and put the cutoff just above its room noise.

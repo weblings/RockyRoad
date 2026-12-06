@@ -629,8 +629,8 @@ real-time polyphonic piano detection out of the box.
 
 ## Generic note input and scoring (shipped on `feat/MIDI_IO`, RockyRoad-kvg)
 
-Desktop Keys scores mic notes through a source-agnostic path, behind `?input=polyphon`. There are no new
-screens. XR scoring, a MIDI adapter and sustain scoring are follow-ups. A MIDI keyboard would plug in as
+Desktop Keys scores mic notes through a source-agnostic path when the saved Input is Mic. XR Keys mic
+is off for now ([[2026-12-06-keys-mic-scoring]]). Sustain scoring is a follow-up. A MIDI keyboard would plug in as
 another adapter with no change to the scorer. Results are in [[2026-11-21-polyphon-desktop-validation]].
 
 ### Design

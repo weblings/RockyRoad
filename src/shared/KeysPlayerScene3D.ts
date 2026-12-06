@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { Camera3D } from "./Camera3D";
 import { ChartScene3D, getStartNote } from "./ChartScene3D";
+import { Scene3D } from "./Scene3D";
 import { lerp } from "./MathUtil";
 import { makeColor, fromHex, type UIColor } from "./UIColor";
 import { getImage } from "./UIImage";
 import type { UIImage } from "./UIImage";
 import type { SongKeyboardNote, SongKeyboardNotes, SongStructure } from "./SongFormat";
 import pianoImageUrl from './assets/piano.png';
+import { IMAGE_KEY_GEOMETRY, isBlackKey, keyOutline, keyRects, type KeyGeometry } from './KeyShapes';
 
 // Piano key layout — same arrays as C# source.
 // Index = semitone offset from minKey within the octave.
@@ -53,7 +55,18 @@ export class KeysPlayerScene3D extends ChartScene3D {
     private static readonly FLASH_DURATION_MS = 500;
     private static readonly JUDGMENT_ROW_HEIGHT = 2;
     private static readonly OVERLAY_LEAD_S = 0.75;
-    private static readonly BLACK_KEY_FRAC = 0.65;
+    private static readonly OUTLINE_ALPHA = 0.9;
+    private static readonly OUTLINE_WIDTH = 0.5; // scene units, about 1.5 mm at piano scale
+    private static readonly PRESSED_COLOR = makeColor(0.5, 0.5, 0.53, 0.4);
+
+    /** MIDI notes currently held. Drawn as a grey overlay on top of the hand-colored key overlays. */
+    pressedKeys: ReadonlySet<number> = new Set();
+
+    /** Key proportions for the overlays. Desktop matches the piano image, XR sets the real piano's. */
+    keyGeometry: KeyGeometry = IMAGE_KEY_GEOMETRY;
+
+    /** Draws every key's outline, for lining the highway up with a real piano during calibration. */
+    showKeyOutline = false;
 
     constructor(
         renderer: THREE.WebGLRenderer,
@@ -246,6 +259,8 @@ export class KeysPlayerScene3D extends ChartScene3D {
 
         const pixel = getImage("SingleWhitePixel");
         this.drawKeyOverlays(pixel, allNotes);
+        this.drawPressedKeys(pixel);
+        if (this.showKeyOutline) this.drawKeyOutlines(pixel);
 
         // Per-column judgment row just above the now-line: white hit, red miss.
         for (let i = Math.max(0, this.startNotePosition - 5); i < allNotes.length; i++) {
@@ -282,12 +297,8 @@ export class KeysPlayerScene3D extends ChartScene3D {
     // Fading hand-colored overlay on the piano-image key of each upcoming note.
     // Geometry mirrors syncPianoMesh: keys run from nowZ + pianoOffsetZ toward the past.
     private drawKeyOverlays(pixel: UIImage, notes: SongKeyboardNote[]): void {
-        if (!this.topDown || !this.threeScene || !this.pianoTexture) return;
-        const img = this.pianoTexture.image as HTMLImageElement;
-        const width = (this.highwayEndX - this.highwayStartX) * this.pianoScale;
-        const depth = width * (img.naturalHeight / img.naturalWidth);
-        const midX = (this.highwayStartX + this.highwayEndX) / 2;
-        const z0 = this.toZ(this.currentTime) + this.pianoOffsetZ;
+        const frame = this.keyboardFrame();
+        if (!frame) return;
         // Upcoming overlays wait until every note already sounding has finished.
         let held = false;
         for (let pos = this.startNotePosition; pos < notes.length; pos++) {
@@ -302,22 +313,108 @@ export class KeysPlayerScene3D extends ChartScene3D {
             if (lead > 0 && held) continue;
             if (lead < 0 && this.currentTime >= note.TimeOffset + note.TimeLength) continue;
             if (note.Note < this.minKey || note.Note > this.maxKey) continue;
-            const isWhite = SCALE_WHITE_BLACK[note.Note % 12] === 0;
             const base = note.Hand === 'left' ? this.leftHandColor : this.rightHandColor;
-            const color = { ...base, a: base.a * 0.55 };
-            const cx = midX + (this.getKeyPosition(note.Note + 0.5) - midX) * this.pianoScale + this.pianoOffsetX;
-            const half = (isWhite ? 3.6 : 2.2) * this.pianoScale;
-            const len = isWhite ? depth : depth * KeysPlayerScene3D.BLACK_KEY_FRAC;
-            // Black keys sit above white ones, so lift them slightly.
-            const y = isWhite ? 0.02 : 0.03;
+            this.drawKeyShape(pixel, note.Note, { ...base, a: base.a * 0.55 }, 0.02, frame);
+        }
+    }
+
+    // Grey overlay on each held key. Drawn after the hand-colored overlays so both stay readable.
+    // Top-down uses the piano image keys, the angled view has no keys so it marks the now-line column.
+    private drawPressedKeys(pixel: UIImage): void {
+        if (this.pressedKeys.size === 0) return;
+        const color = KeysPlayerScene3D.PRESSED_COLOR;
+        if (this.threeScene && !this.topDown) {
+            for (const key of this.pressedKeys) {
+                if (key < this.minKey || key > this.maxKey) continue;
+                this.drawJudgmentSegment(pixel, key, isBlackKey(key) ? 1.8 : 3, color);
+            }
+            return;
+        }
+        const frame = this.keyboardFrame();
+        if (!frame) return;
+        for (const key of this.pressedKeys) {
+            if (key < this.minKey || key > this.maxKey) continue;
+            this.drawKeyShape(pixel, key, color, 0.025, frame);
+        }
+    }
+
+    // Where the keys sit, in scene units. Needs no texture, so XR can draw over a real piano.
+    // Desktop waits for the piano image and skips the angled view, which has no keys on screen.
+    private keyboardFrame(): { depth: number; midX: number; z0: number } | null {
+        if (this.threeScene && (!this.topDown || !this.pianoTexture)) return null;
+        return {
+            depth: this.keyGeometry.whiteLength * 8 * this.pianoScale, // 8 scene units per white key
+            midX: (this.highwayStartX + this.highwayEndX) / 2,
+            z0: this.toZ(this.currentTime) + this.pianoOffsetZ,
+        };
+    }
+
+    // One key as quads on the piano. Black keys sit slightly above white ones.
+    private drawKeyShape(
+        pixel: UIImage, note: number, color: UIColor, y: number, frame: { depth: number; midX: number; z0: number },
+    ): void {
+        const { depth, midX, z0 } = frame;
+        const black = isBlackKey(note);
+        const lift = y + (black ? 0.01 : 0);
+        for (const r of keyRects(note, this.keyGeometry)) {
+            const xa = this.keyX(r.x0, midX), xb = this.keyX(r.x1, midX);
+            const za = z0 + r.y0 * depth, zb = z0 + r.y1 * depth;
             this.drawQuad(
                 pixel,
-                new THREE.Vector3(cx - half, y, z0), color,
-                new THREE.Vector3(cx - half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0 + len), color,
-                new THREE.Vector3(cx + half, y, z0), color,
+                new THREE.Vector3(xa, lift, za), color,
+                new THREE.Vector3(xa, lift, zb), color,
+                new THREE.Vector3(xb, lift, zb), color,
+                new THREE.Vector3(xb, lift, za), color,
             );
         }
+    }
+
+    // Scene x for a position in white-key widths from note 0.
+    private keyX(units: number, midX: number): number {
+        const local = (units - this.keyUnitOrigin()) * 8;
+        return midX + (local - midX) * this.pianoScale + this.pianoOffsetX;
+    }
+
+    // Thin outline of every key in range. All edges run along X or Z, so each is one quad.
+    private drawKeyOutlines(pixel: UIImage): void {
+        const frame = this.keyboardFrame();
+        if (!frame) return;
+        const { depth, midX, z0 } = frame;
+        const color = { ...this.rightHandColor, a: KeysPlayerScene3D.OUTLINE_ALPHA };
+        // Black keys are filled at the hint overlay's opacity so they read apart from the white keys.
+        const fill = { ...this.rightHandColor, a: this.rightHandColor.a * 0.55 };
+        const h = KeysPlayerScene3D.OUTLINE_WIDTH / 2;
+        const y = 0.04;
+        for (let note = this.minKey; note <= this.maxKey; note++) {
+            if (isBlackKey(note)) this.drawKeyShape(pixel, note, fill, 0.03, frame);
+            const pts = keyOutline(note, this.keyGeometry).map(p => ({
+                x: this.keyX(p.x, midX), z: z0 + p.y * depth,
+            }));
+            for (let i = 0; i < pts.length; i++) {
+                const a = pts[i], b = pts[(i + 1) % pts.length];
+                if (a.x === b.x && a.z === b.z) continue;
+                const x0 = Math.min(a.x, b.x) - h, x1 = Math.max(a.x, b.x) + h;
+                const za = Math.min(a.z, b.z) - h, zb = Math.max(a.z, b.z) + h;
+                this.drawQuad(
+                    pixel,
+                    new THREE.Vector3(x0, y, za), color,
+                    new THREE.Vector3(x0, y, zb), color,
+                    new THREE.Vector3(x1, y, zb), color,
+                    new THREE.Vector3(x1, y, za), color,
+                );
+            }
+        }
+    }
+
+    // The key at x=0. XR calibration pins A0 there, so a narrowed range must not move it.
+    private originKey(): number {
+        return Scene3D.xrMode ? 21 : this.minKey;
+    }
+
+    // Left edge of the origin key in white-key widths, the origin getKeyPosition measures from.
+    private keyUnitOrigin(): number {
+        const k = this.originKey();
+        return Math.floor(k / 12) * 7 + SCALE_OFFSETS[k % 12];
     }
 
     // Loads and positions a flat piano-image mesh in the scene.
@@ -406,7 +503,7 @@ export class KeysPlayerScene3D extends ChartScene3D {
             // Absolute white-key offset from C0 for any MIDI note.
             const absOffset = (k: number) =>
                 SCALE_OFFSETS[k % 12] + Math.floor(k / 12) * 7;
-            return (absOffset(intKey) - absOffset(this.minKey)) * 8;
+            return (absOffset(intKey) - absOffset(this.originKey())) * 8;
         }
 
         const pos = this.getKeyPosition(intKey);

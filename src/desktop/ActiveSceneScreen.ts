@@ -9,14 +9,19 @@ import { SongPlayer, SilentPlayer, type ISongPlayer } from "../shared/SongPlayer
 import type { SongStructure, SongInstrumentNotes, SongInstrumentPart, SongKeyboardNotes, SongInfo, SongSection } from "../shared/SongFormat";
 import type { SongIndexEntry, SongIndexPart } from "../shared/SongIndex";
 import type { ISongSource } from "../shared/SongSource";
-import { loadSettings } from "../shared/Settings";
+import { loadSavedInput, loadSettings } from "../shared/Settings";
+import { midiSource } from "../shared/MidiSource";
+import { MidiScoring } from "../shared/MidiNoteAdapter";
 import { NoteScorer } from "../shared/NoteScorer";
 import { MONO_SCORER_OPTIONS, monoObservations, stringedTargets } from "../shared/MonoNoteAdapter";
 import { micSource } from "../shared/MicSource";
 import { NoteFramePipeline } from "../shared/NoteFramePipeline";
 import { RunRecorder } from "../shared/FrameRecording";
 import { MonoRunRecorder } from "../shared/MonoRunRecording";
+import { ChordRunRecorder } from "../shared/ChordDebug";
+import { chordEvents, ChordScorer } from "../shared/ChordCheck";
 import { HitDeltaLog } from "../shared/NoteTimeMapper";
+import { HeardKeys } from "../shared/HeardKeys";
 import { PolyphonAdapter } from "../shared/PolyphonAdapter";
 import { POLYPHON_LATENCY, polyphonConfigFromParams, polyphonOffsetFromParams } from "../shared/PolyphonConfig";
 import { debugLog, debugOn } from "../shared/DebugLog";
@@ -67,13 +72,19 @@ export class ActiveSceneScreen implements IScreen {
     private noteScorer: NoteScorer | null = null;
     private monoRecorder: MonoRunRecorder | null = null;
     private monoDetected: Int8Array | null = null;
+    private chordScorer: ChordScorer | null = null;
+    private chordRecorder: ChordRunRecorder | null = null;
 
-    // ?input=polyphon only. Keys parts are scored from the mic via Polyphon.
+    // Keys parts with saved Input Mic are scored from the mic via Polyphon.
     private polyAdapter: PolyphonAdapter | null = null;
     private polyPipeline: NoteFramePipeline | null = null;
     private polyRecorder: RunRecorder | null = null;
     private polyDeltas: HitDeltaLog | null = null;
     private polyDetected: Int8Array | null = null;
+
+    // Keys parts scored from a MIDI keyboard (saved Input is MIDI).
+    private midiScoring: MidiScoring | null = null;
+    private stopMidiNotes: (() => void) | null = null;
 
     constructor(
         app: App,
@@ -166,6 +177,7 @@ export class ActiveSceneScreen implements IScreen {
 
         this.setupNoteDetection();
         void this.setupPolyphon();
+        this.setupMidi();
 
         this.app.onSongPause = () => {
             if (!this.songPlayer?.isPlaying) return null;
@@ -183,6 +195,7 @@ export class ActiveSceneScreen implements IScreen {
             if (this.scene) this.scene.gracePeriodEndTime = this.rollbackFromTime;
             this.songPlayer.seekTo(seconds);
             this.noteScorer?.reset();
+            this.chordScorer?.reset();
             this.monoRecorder?.reset();
             this.resetPolyphon();
         };
@@ -251,13 +264,15 @@ export class ActiveSceneScreen implements IScreen {
     // Stringed instruments only. Called at mount and again after a difficulty rebuild.
     private setupNoteDetection(): void {
         if (!this.hitVisuals || !TUNER_ENABLED || !this.part.tuningOffsets || !this.scene) return;
-        const { notes, notesDetected } = this.scene.detectionState();
+        const { notes, notesDetected, chords } = this.scene.detectionState();
+        const events = chordEvents(notes, chords, this.part.tuningOffsets);
+        this.chordScorer = new ChordScorer(events, notesDetected, () => this.scene?.gracePeriodEndTime ?? null);
         this.noteScorer = new NoteScorer(
             stringedTargets(notes, this.part.tuningOffsets),
             notesDetected,
             () => this.songPlayer?.currentSecond ?? 0,
             () => this.scene?.gracePeriodEndTime ?? null,
-            MONO_SCORER_OPTIONS,
+            { ...MONO_SCORER_OPTIONS, skip: this.chordScorer.owns },
         );
         // A difficulty rebuild starts a fresh run, so close the previous one first.
         if (this.monoRecorder && this.monoDetected) this.monoRecorder.end(this.monoDetected);
@@ -268,13 +283,17 @@ export class ActiveSceneScreen implements IScreen {
             this.monoRecorder.start(notes, this.part.tuningOffsets);
             this.monoDetected = notesDetected;
         }
+        if (debugOn('chord-frames')) {
+            this.chordRecorder?.end();
+            this.chordRecorder = new ChordRunRecorder(events);
+        }
         void micSource.acquire(); // shared, so a rebuild or skipped tuner never re-prompts
     }
 
-    // Keys only, behind ?input=polyphon. Flag off leaves everything untouched.
+    // Keys only, when the saved Input is Mic. URL pp.* params still tune the config.
     private async setupPolyphon(): Promise<void> {
         const params = new URLSearchParams(location.search);
-        if (params.get('input') !== 'polyphon' || !this.keysScene || !this.songPlayer) return;
+        if (!this.hitVisuals || !this.keysScene || !this.songPlayer || loadSavedInput('Keys') !== 'mic') return;
         const { notes, notesDetected } = this.keysScene.detectionState();
         const player = this.songPlayer;
         const targets = notes.map(n => ({ time: n.TimeOffset, midi: n.Note }));
@@ -293,9 +312,14 @@ export class ActiveSceneScreen implements IScreen {
             onHit: deltas.record,
         });
         this.polyPipeline = pipeline;
+        const heard = new HeardKeys(targets);
+        this.keysScene.pressedKeys = heard.keys;
         const adapter = new PolyphonAdapter({
             config,
             onFrame: frame => {
+                const { on, off } = heard.update(frame, player.currentSecond);
+                for (const midi of on) debugLog('polyphon', 'key-on', { midi, sec: player.currentSecond });
+                for (const midi of off) debugLog('polyphon', 'key-off', { midi, sec: player.currentSecond });
                 recorder.frame({ sec: player.currentSecond, playing: player.isPlaying, rate: player.playbackRate }, frame);
                 pipeline.feed(frame);
             },
@@ -307,12 +331,29 @@ export class ActiveSceneScreen implements IScreen {
         debugLog('polyphon', 'play-start', { ok, notes: targets.length });
     }
 
+    // Keys only, when the saved Input is MIDI. Scores Note On events like the mic path scores onsets.
+    private setupMidi(): void {
+        if (!this.hitVisuals || !this.keysScene || !this.songPlayer || loadSavedInput('Keys') !== 'midi') return;
+        const { notes, notesDetected } = this.keysScene.detectionState();
+        const scoring = new MidiScoring({
+            targets: notes.map(n => ({ time: n.TimeOffset, midi: n.Note })),
+            notesDetected,
+            time: this.songPlayer,
+        });
+        this.midiScoring = scoring;
+        this.keysScene.pressedKeys = midiSource.held;
+        this.stopMidiNotes = midiSource.onNote(e => scoring.noteOn(e.note));
+        void midiSource.refresh(); // reopens access if the page reloaded with it already granted
+    }
+
     private resetPolyphon(): void {
-        if (!this.polyPipeline) return;
-        this.polyPipeline.reset();
-        this.polyRecorder?.reset();
-        this.polyDeltas?.clear();
-        this.keysScene?.resetDetection();
+        this.midiScoring?.reset();
+        if (this.polyPipeline) {
+            this.polyPipeline.reset();
+            this.polyRecorder?.reset();
+            this.polyDeltas?.clear();
+        }
+        if (this.polyPipeline || this.midiScoring) this.keysScene?.resetDetection();
     }
 
     private logPolyphonSummary(): void {
@@ -543,6 +584,7 @@ export class ActiveSceneScreen implements IScreen {
 
             // Scorer sweeps misses every frame, onsets arrive via the adapter callback.
             this.polyPipeline?.sweep();
+            this.midiScoring?.sweep();
 
             // Drive note detection every frame
             if (this.noteScorer) {
@@ -553,6 +595,16 @@ export class ActiveSceneScreen implements IScreen {
                     grace: this.scene?.gracePeriodEndTime ?? null,
                 });
                 this.noteScorer.tick(monoObservations(result, this.songPlayer.currentSecond));
+                if (this.songPlayer.isPlaying) {
+                    this.chordScorer?.tick(
+                        this.songPlayer.currentSecond, this.songPlayer.playbackRate,
+                        () => micSource.current?.recentAudio() ?? null,
+                    );
+                }
+                this.chordRecorder?.tick(
+                    micSource.current, micSource.currentStream?.getAudioTracks()[0]?.label ?? '',
+                    this.songPlayer.currentSecond, this.songPlayer.isPlaying,
+                );
             }
 
             let displayTime: number;
@@ -596,6 +648,11 @@ export class ActiveSceneScreen implements IScreen {
         if (this.monoDetected) this.monoRecorder?.end(this.monoDetected);
         this.monoRecorder = null;
         this.monoDetected = null;
+        this.chordRecorder?.end();
+        this.chordRecorder = null;
+        this.stopMidiNotes?.();
+        this.stopMidiNotes = null;
+        this.midiScoring = null;
         this.polyAdapter?.stop();
         this.polyAdapter = null;
         this.polyPipeline = null;
@@ -611,6 +668,7 @@ export class ActiveSceneScreen implements IScreen {
         this.speedDropdown = null;
         this.difficultyDropdown = null;
         this.noteScorer    = null;
+        this.chordScorer   = null;
         this.rollbackFromTime = null;
         this.rollbackToTime   = null;
         this.app.activeScene          = null;

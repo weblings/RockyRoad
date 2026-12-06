@@ -1,0 +1,274 @@
+{
+  "Sections": [],
+  "Chords": [
+    {
+      "Name": "Em",
+      "Frets": [
+        0,
+        2,
+        2,
+        0,
+        0,
+        0
+      ],
+      "Fingers": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "E",
+      "Frets": [
+        0,
+        2,
+        2,
+        1,
+        0,
+        0
+      ],
+      "Fingers": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "A",
+      "Frets": [
+        -1,
+        0,
+        2,
+        2,
+        2,
+        0
+      ],
+      "Fingers": [
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "Am",
+      "Frets": [
+        -1,
+        0,
+        2,
+        2,
+        1,
+        0
+      ],
+      "Fingers": [
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "D",
+      "Frets": [
+        -1,
+        -1,
+        0,
+        2,
+        3,
+        2
+      ],
+      "Fingers": [
+        -1,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "G",
+      "Frets": [
+        3,
+        2,
+        0,
+        0,
+        0,
+        3
+      ],
+      "Fingers": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "C",
+      "Frets": [
+        -1,
+        3,
+        2,
+        0,
+        1,
+        0
+      ],
+      "Fingers": [
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "Name": "A5",
+      "Frets": [
+        -1,
+        0,
+        2,
+        2,
+        -1,
+        -1
+      ],
+      "Fingers": [
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        -1
+      ]
+    },
+    {
+      "Name": "E5",
+      "Frets": [
+        0,
+        2,
+        2,
+        -1,
+        -1,
+        -1
+      ],
+      "Fingers": [
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1
+      ]
+    }
+  ],
+  "Notes": [
+    {
+      "TimeOffset": 2,
+      "TimeLength": 1.5,
+      "EndTime": 3.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 0
+    },
+    {
+      "TimeOffset": 4,
+      "TimeLength": 1.5,
+      "EndTime": 5.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 2
+    },
+    {
+      "TimeOffset": 6,
+      "TimeLength": 1.5,
+      "EndTime": 7.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 1
+    },
+    {
+      "TimeOffset": 8,
+      "TimeLength": 1.5,
+      "EndTime": 9.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 3
+    },
+    {
+      "TimeOffset": 10,
+      "TimeLength": 1.5,
+      "EndTime": 11.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 4
+    },
+    {
+      "TimeOffset": 12,
+      "TimeLength": 1.5,
+      "EndTime": 13.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 5
+    },
+    {
+      "TimeOffset": 14,
+      "TimeLength": 1.5,
+      "EndTime": 15.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 6
+    },
+    {
+      "TimeOffset": 16,
+      "TimeLength": 1.5,
+      "EndTime": 17.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 7
+    },
+    {
+      "TimeOffset": 18,
+      "TimeLength": 1.5,
+      "EndTime": 19.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 8
+    },
+    {
+      "TimeOffset": 20,
+      "TimeLength": 1.5,
+      "EndTime": 21.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 0
+    },
+    {
+      "TimeOffset": 22,
+      "TimeLength": 1.5,
+      "EndTime": 23.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 4
+    },
+    {
+      "TimeOffset": 24,
+      "TimeLength": 1.5,
+      "EndTime": 25.5,
+      "HandFret": 1,
+      "Techniques": "Chord",
+      "ChordID": 5
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # XR tuner as a modal over Setup
 
 Id: 2026-12-02-xr-tuner-modal
-Status: built on `feat/MIDI_IO`, bead RockyRoad-cfr.10 still open. Typecheck, `npm test` and the uikitml compile pass. Not run in the emulator or on a headset, so the modal fit, the stacking over Setup and Done returning to Setup are unverified.
+Status: built on `feat/MIDI_IO`, bead RockyRoad-cfr.10 verified on a headset 2026-12-05 but still open, blocked by RockyRoad-cfr.8. Typecheck, `npm test` and the uikitml compile pass. Not run in the emulator or on a headset when first written. The owner confirmed on 2026-12-05 that the modal works, on the separate scrim from [[2026-12-05-xr-setup-modals-scrim]].
 
 Part of epic RockyRoad-cfr ([[keyboard-midi-xr-flow]]). Builds on [[2026-12-02-xr-setup-mic]] and [[2026-12-02-xr-setup-midi]].
 

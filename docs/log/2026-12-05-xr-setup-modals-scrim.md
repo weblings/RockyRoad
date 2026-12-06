@@ -1,7 +1,7 @@
 # XR Setup modals on a separate scrim and modal panels
 
 Id: 2026-12-05-xr-setup-modals-scrim
-Status: built and committed on `feat/MIDI_IO`, RockyRoad-5mv closed. Typecheck, `npm test` and the uikitml compile pass. The owner reported the Setup play screen looks good on a headset, with the info modal checked earlier. Which alert paths were exercised was not recorded. The tuner modal on the new scrim and Done returning to Setup were not reported, so RockyRoad-cfr.10 stays open.
+Status: built and committed on `feat/MIDI_IO`, RockyRoad-5mv closed. Typecheck, `npm test` and the uikitml compile pass. The owner reported the Setup play screen looks good on a headset, with the info modal checked earlier. Which alert paths were exercised was not recorded. The owner then confirmed the tuner modal on the new scrim works, so RockyRoad-cfr.10 is verified. The bead stays open because it depends on RockyRoad-cfr.8, which still needs its mic frames checked.
 
 Follows [[2026-12-02-xr-tuner-modal]]. Part of epic RockyRoad-cfr ([[keyboard-midi-xr-flow]]).
 
@@ -22,5 +22,4 @@ Follows [[2026-12-02-xr-tuner-modal]]. Part of epic RockyRoad-cfr ([[keyboard-mi
 ## Not done
 
 - The desktop Setup keeps its own HTML modal. Page toasts for blocked permissions are plain DOM and unchanged.
-- The tuner modal and Done on the new scrim are unverified on a headset.
 - Info modal line 1 still says "speakers" while the Bluetooth reminder says "speaker". Make them match if wanted.

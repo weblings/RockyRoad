@@ -403,6 +403,9 @@
     .su-modal .btn { min-width: 90px; }
     .su-screen .dropdown-menu { left: 0; right: auto; }
     .su-in { width: 120px; }
+    .su-info { background: none; border: 0; padding: 2px; display: flex; cursor: pointer; }
+    .su-info[hidden] { display: none; }
+    .su-info img { width: 18px; height: 18px; }
     .su-in .dropdown-trigger { width: 100%; justify-content: space-between; }
     @media (max-height: 480px) {
       .su-card { padding: 10px 12px; gap: 6px; }
@@ -449,7 +452,7 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px;
     }
     /* Same size and ratio as the Song page's .pre-action-row buttons (312px row, two halves). */
-    .tuner-actions-row { width: 312px; display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+    .tuner-actions-row { width: 312px; display: flex; justify-content: center; gap: 8px; }
     .tuner-action-btn { width: calc(50% - 4px); aspect-ratio: 15 / 3.6; padding: 0; font-weight: 500; }
     .tuner-ctrl-inline { display: flex; align-items: center; gap: 6px; }
     .tuner-ctrl-label-inline { font-size: 13px; font-weight: 600; color: #ffffff; white-space: nowrap; }
@@ -494,6 +497,8 @@
       position: relative;
       background: #1a1a1a; border-radius: 10px;
       overflow: hidden;
+      /* overflow:hidden lets flex shrink the wrap to nothing, so keep its height and let the body scroll. */
+      flex-shrink: 0;
     }
     #tuner-canvas { display: block; }
     [data-layout="large"] .tuner-boxes, [data-layout]:not([data-layout="large"]) #tuner-canvas { display: none; }
